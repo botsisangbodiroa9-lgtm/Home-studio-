@@ -1,0 +1,55 @@
+name: Build Home Studio APK
+on:
+  workflow_dispatch:
+  push:
+    paths: ["index.html"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Make the Android project
+        run: |
+          npm init -y
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6
+          mkdir www
+          cp index.html three.min.js manifest.webmanifest www/
+          echo '{"appId":"com.homestudio.app","appName":"Home Studio","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+      - name: Use my icon
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y imagemagick
+          convert -size 512x512 xc:'#1f6feb' -fill white -draw 'polygon 256,90 440,250 400,250 400,420 112,420 112,250 72,250' -fill '#1f6feb' -draw 'rectangle 226,300 286,420' icon-512.png
+          R=android/app/src/main/res
+          rm -rf $R/mipmap-anydpi-v26
+          for p in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            d=${p%%:*}; s=${p##*:}
+            for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
+              convert icon-512.png -resize ${s}x${s} $R/mipmap-$d/$n.png
+            done
+          done
+      - name: Keep the same signing key every time
+        run: |
+          mkdir -p ~/.android
+          echo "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" | base64 -d > ~/.android/debug.keystore
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk HomeStudio.apk
+          gh release create "apk-${{ github.run_number }}" HomeStudio.apk --title "Home Studio APK ${{ github.run_number }}" --notes "Download HomeStudio.apk and install it."
+          
