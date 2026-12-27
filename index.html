@@ -51,6 +51,14 @@ ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px
 #subs{display:flex;gap:6px;overflow-x:auto;flex-wrap:nowrap;padding:4px 0}#subs button{white-space:nowrap;flex:none}
 #cats{flex-wrap:nowrap;overflow-x:auto}#cats button{white-space:nowrap;flex:none}
 .hud.side{max-height:calc(100% - 70px);flex-wrap:wrap-reverse;align-content:flex-end}
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input,textarea{-webkit-user-select:text;user-select:text}
+#walk{grid-template-columns:repeat(3,64px);gap:6px;z-index:4}
+#walk button{min-height:64px;font-size:24px;border-radius:12px}
+#walk button[aria-pressed="true"]{background:var(--accent);color:var(--on)}
+#walk .wide{grid-column:1/-1;min-height:40px;font-size:13px}
+.hud button,.hud select{min-height:48px;font-size:15px}.hud.side button{min-width:56px;min-height:50px;font-size:18px}#hadd{font-size:28px}
+@media(max-height:700px){#walk{grid-template-columns:repeat(3,52px)}#walk button{min-height:52px}}
 </style>
 </head><body>
 <main>
@@ -581,11 +589,12 @@ function open(d){flush();cur=known(d);level=0;sel=null;hist=[];redo=[];$("name")
 /* ---------- scene ---------- */
 const stage=$("stage");let renderer;
 try{renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})}catch(e){stage.textContent="This phone or browser cannot run 3D graphics. Try an updated Chrome.";throw e}
-renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
 stage.prepend(renderer.domElement);const cv=renderer.domElement;
 const scene=new T.Scene(),persp=new T.PerspectiveCamera(45,1,.05,2000),ortho=new T.OrthographicCamera(-1,1,1,-1,.1,400);
 const hemi=new T.HemisphereLight(lin("#f1f1ee"),lin("#83735f"),.8),sunL=new T.DirectionalLight(0xffffff,2);sunL.castShadow=true;
-const big2=renderer.capabilities.maxTextureSize>=4096?4096:2048;sunL.shadow.mapSize.set(big2,big2);Object.assign(sunL.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:90});sunL.shadow.bias=-.0003;sunL.shadow.normalBias=.02;scene.add(hemi,sunL,sunL.target);
+var sharp=false;try{sharp=localStorage.getItem("homeStudio.sharp")==="1"}catch(e){}
+const big2=sharp?2048:1024;sunL.shadow.mapSize.set(big2,big2);Object.assign(sunL.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:90});sunL.shadow.bias=-.0003;sunL.shadow.normalBias=.02;scene.add(hemi,sunL,sunL.target);
 const ground=new T.Mesh(new T.PlaneGeometry(1200,1200),new T.MeshStandardMaterial({map:tex("grass").clone(),roughness:1}));ground.map=ground.material.map;ground.map.needsUpdate=true;ground.map.repeat.set(400,400);ground.rotation.x=-Math.PI/2;ground.position.set(W/2,-.01,H/2);ground.receiveShadow=true;scene.add(ground);
 let groundKind="grass";
 function dressGround(){const k=cur.ground||"grass";if(k!==groundKind){groundKind=k;const t=tex(k).clone();t.needsUpdate=true;t.repeat.set(1200/TEX[k][0],1200/TEX[k][0]);grass.map=t;grass.needsUpdate=true}grass.color.copy(lin(cur.groundc||"#ffffff"))}
@@ -691,22 +700,29 @@ walk.y=walk.lv*LH}
 let animating=false;
 function animateDoors(){if(animating)return;animating=true;const tick=()=>{let busy=false;const v=new T.Vector3();for(const d of doors){const near=mode==="in"&&Math.hypot(walk.x-d.o.x-d.o.w/2,walk.z-d.o.y-d.o.h/2)<1.5&&lvOf(d.o)===walk.lv,goal=mode!=="plan"&&(d.o.open||near)?1:0,t=d.m.userData.t||0;if(Math.abs(goal-t)>.001){pose(d.m,goal>t?Math.min(goal,t+.03):Math.max(goal,t-.03));busy=true;renderer.shadowMap.needsUpdate=true}}if(busy){draw();requestAnimationFrame(tick)}else animating=false};tick()}
 const bounds=()=>{const o=cur.objs;if(!o.length)return{x0:14,x1:26,y0:10,y1:20};return{x0:Math.min(...o.map(a=>a.x)),x1:Math.max(...o.map(a=>a.x+a.w)),y0:Math.min(...o.map(a=>a.y)),y1:Math.max(...o.map(a=>a.y+a.h))}};
-function fit(){const b=bounds(),asp=(stage.clientWidth||360)/(stage.clientHeight||500),w=b.x1-b.x0,h=b.y1-b.y0;cam.x=(b.x0+b.x1)/2;cam.z=(b.y0+b.y1)/2;cam.span=Math.max(h,w/asp,4)*1.32;cam.dist=Math.max(w,h,5)*1.25/Math.min(1,asp*1.1);const r=onLevel().find(o=>o.k==="r"&&o.t==="Lounge")||onLevel().find(o=>o.k==="r");if(r){walk.x=r.x+r.w*.8;walk.z=r.y+r.h*.8;walk.yaw=Math.atan2(r.w,r.h);walk.lv=lvOf(r);walk.y=walk.lv*LH}draw()}
+function fit(){cam.h=0;walk.fly=0;const b=bounds(),asp=(stage.clientWidth||360)/(stage.clientHeight||500),w=b.x1-b.x0,h=b.y1-b.y0;cam.x=(b.x0+b.x1)/2;cam.z=(b.y0+b.y1)/2;cam.span=Math.max(h,w/asp,4)*1.32;cam.dist=Math.max(w,h,5)*1.25/Math.min(1,asp*1.1);const r=onLevel().find(o=>o.k==="r"&&o.t==="Lounge")||onLevel().find(o=>o.k==="r");if(r){walk.x=r.x+r.w*.8;walk.z=r.y+r.h*.8;walk.yaw=Math.atan2(r.w,r.h);walk.lv=lvOf(r);walk.y=walk.lv*LH}draw()}
 let camera=ortho,queued=false;
 /* what you see glides toward where you pointed, at whatever rate the screen refreshes */
-const sm={c:null,w:null};let last=0,held=null,vel=[0,0];
+const sm={c:null,w:null};
+let ghost=true,going=false;
+function drive(dt){const turnBy={tl:1,tr:-1}[held],rise={u:1,d:-1}[held];
+if(turnBy){if(mode==="in")walk.yaw+=turnBy*1.8*dt;else cam.yaw+=turnBy*1.6*dt}
+if(rise){if(mode==="in")walk.fly=clamp((walk.fly||0)+rise*2.5*dt,-1.2,25);else cam.h=clamp((cam.h||0)+rise*Math.max(2,cam.dist*.4)*dt,-1,40)}
+const m=mode==="orbit"&&{f:[1,0],b:[-1,0],l:[0,-1],r:[0,1]}[held];if(m){const k=Math.max(2.5,cam.dist*.7)*dt,q=Math.sin(cam.yaw),c=Math.cos(cam.yaw);cam.x+=(-q*m[0]+c*m[1])*k;cam.z+=(-c*m[0]-q*m[1])*k}}
+let last=0,held=null,vel=[0,0];
 function ease(dt){const k=1-Math.exp(-dt*13);let moving=false;if(!sm.c){sm.c={...cam};sm.w={...walk};return false}
-for(const[to,from]of[[sm.c,cam],[sm.w,walk]])for(const key in from){const d=from[key]-to[key];if(Math.abs(d)<.0006||key==="lv")to[key]=from[key];else{to[key]+=d*k;moving=true}}return moving}
+for(const[to,from]of[[sm.c,cam],[sm.w,walk]])for(const key in from){const d=from[key]-to[key];if(Math.abs(d)<.0006||key==="lv")to[key]=from[key];else if(to[key]===undefined)to[key]=from[key];else{to[key]+=d*k;moving=true}}return moving}
 function place(){const w=stage.clientWidth,h=stage.clientHeight,asp=w/h;if(!sm.c)ease(0);const V=sm.c,U=sm.w;
 if(mode==="plan"){camera=ortho;const s=V.span/2;Object.assign(ortho,{left:-s*asp,right:s*asp,top:s,bottom:-s});ortho.position.set(V.x,100,V.z);ortho.up.set(0,0,-1);ortho.lookAt(V.x,0,V.z)}
-else{camera=persp;persp.aspect=asp;persp.up.set(0,1,0);if(mode==="orbit"){persp.fov=45;const c=Math.cos(V.pitch);const ly=level*LH;persp.position.set(V.x+Math.sin(V.yaw)*c*V.dist,ly+Math.sin(V.pitch)*V.dist+.5,V.z+Math.cos(V.yaw)*c*V.dist);persp.lookAt(V.x,ly+.8,V.z)}else{persp.fov=V.fov+20;persp.position.set(U.x,U.y+1.6,U.z);persp.rotation.set(U.pitch,U.yaw,0,"YXZ")}}
+else{camera=persp;persp.aspect=asp;persp.up.set(0,1,0);if(mode==="orbit"){persp.fov=45;const c=Math.cos(V.pitch);const ly=level*LH;persp.position.set(V.x+Math.sin(V.yaw)*c*V.dist,ly+Math.sin(V.pitch)*V.dist+.5+(V.h||0),V.z+Math.cos(V.yaw)*c*V.dist);persp.lookAt(V.x,ly+.8+(V.h||0),V.z)}else{persp.fov=V.fov+20;persp.position.set(U.x,U.y+1.6+(U.fly||0),U.z);persp.rotation.set(U.pitch,U.yaw,0,"YXZ")}}
 camera.updateProjectionMatrix();camera.updateMatrixWorld();followGrid()}
 function render(now){queued=false;const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
 const dt=Math.min(.05,last?(now-last)/1000:.016);last=now;
-if(mode==="in"){const want=held?{f:[1,0],b:[-1,0],l:[0,-1],r:[0,1]}[held]:[0,0],k=1-Math.exp(-dt*10);for(let i=0;i<2;i++){vel[i]+=(want[i]-vel[i])*k;if(!held&&Math.abs(vel[i])<.02)vel[i]=0}if(vel[0]||vel[1])move(vel[0]*1.7*dt,vel[1]*1.7*dt)}
+if(mode==="in"){const want=held&&{f:[1,0],b:[-1,0],l:[0,-1],r:[0,1]}[held]||[0,0],k=1-Math.exp(-dt*10);for(let i=0;i<2;i++){vel[i]+=(want[i]-vel[i])*k;if(!held&&Math.abs(vel[i])<.02)vel[i]=0}if(vel[0]||vel[1])move(vel[0]*1.7*dt,vel[1]*1.7*dt)}
+if(held&&mode!=="plan")drive(dt);
 const gliding=ease(dt),busy=gliding||!!held||!!vel[0]||!!vel[1]||!!(drag&&drag.moved)||!!pinch||!!window.ALIVE;
 /* slightly softer while moving so frames stay fast, then sharp again when still */
-const full_=Math.min(3,Math.max(window.devicePixelRatio||1,1.5)),ratio=busy?Math.min(full_,1.35):full_;if(busy)draw();else{last=0;setTimeout(()=>{if(!queued)labels(w,h)},0)}if(cv.width!==Math.round(w*ratio)||cv.height!==Math.round(h*ratio)){renderer.setPixelRatio(ratio);renderer.setSize(w,h,false)}place();
+const full_=Math.min(sharp?2.5:1.5,Math.max(window.devicePixelRatio||1,1)),ratio=busy?Math.min(full_,sharp?1.35:1):full_;if(busy)draw();else{last=0;setTimeout(()=>{if(!queued)labels(w,h)},0)}if(cv.width!==Math.round(w*ratio)||cv.height!==Math.round(h*ratio)){renderer.setPixelRatio(ratio);renderer.setSize(w,h,false)}place();
 const wpp=mode==="plan"?cam.span/h:0;sky.position.copy(camera.position);if(sel)for(const m of marks.children){const{handle,su,sv,y}=m.userData;if(!handle)continue;const k=wpp||camera.position.distanceTo(new T.Vector3(sel.x+sel.w/2,y,sel.y+sel.h/2))*.0016,pad=k*(handle==="spin"?34:16),[x,z]=toWorld(sel,su*(sel.w/2+pad),sv*(sel.h/2+pad));m.position.set(x,y,z);m.scale.setScalar(k*9)}
 renderer.render(scene,camera);if(busy&&!(drag&&mode==="plan"))$("labels").textContent="";else labels(w,h)}
 const draw=()=>{if(!queued){queued=true;requestAnimationFrame(render)}};
@@ -776,7 +792,7 @@ for(const o of here){if(o.k!=="i"||isOpen(o))continue;const kit=CAT[o.t].kit,low
 const a=angle(o),c=Math.abs(Math.cos(a)),q=Math.abs(Math.sin(a));let hw=(o.w*c+o.h*q)/2,hh=(o.w*q+o.h*c)/2;if(kit==="tree"){hw*=.15;hh*=.15}const x=o.x+o.w/2,z=o.y+o.h/2;out.push([x-hw,z-hh,x+hw,z+hh])}
 return out}
 const touching=(x,z,b)=>Math.hypot(x-clamp(x,b[0],b[2]),z-clamp(z,b[1],b[3]))<BODY;
-function move(f,r){const s=Math.sin(walk.yaw),c=Math.cos(walk.yaw),dx=-s*f+c*r,dz=-c*f-s*r,list=solids(walk.lv),n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.05));
+function move(f,r){const s=Math.sin(walk.yaw),c=Math.cos(walk.yaw),dx=-s*f+c*r,dz=-c*f-s*r,list=ghost?[]:solids(walk.lv),n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.05));
 /* small steps; slide along whatever you bump into. Something you already stand in never traps you. */
 for(let i=0;i<n;i++){const inside_=new Set(list.filter(b=>touching(walk.x,walk.z,b))),ok=(x,z)=>!list.some(b=>!inside_.has(b)&&touching(x,z,b));if(ok(walk.x+dx/n,walk.z))walk.x+=dx/n;if(ok(walk.x,walk.z+dz/n))walk.z+=dz/n}
 climb();if(sm.w){sm.w.x=walk.x;sm.w.z=walk.z}animateDoors()}
@@ -884,7 +900,7 @@ function refresh(){if(sel&&!cur.objs.includes(sel))sel=null;$("ground").value=cu
 $("dup").disabled=$("rm").disabled=!sel;turner();
 $("quick").hidden=!sel;if(sel)for(const b of $("quick").children){const q=b.dataset.q,op=sel.k==="i"&&isOpen(sel);b.hidden=op&&q[0]==="d"}$("undo").disabled=!hist.length;$("redo").disabled=!redo.length;rebuild();form();coach();draw();
 floorList();$("hsel").hidden=!sel||mode==="in";$("hviews").hidden=mode!=="orbit"||!!sel;$("hsnap").hidden=mode!=="plan";for(const b of $("hud").querySelectorAll("[data-v]"))b.setAttribute("aria-pressed",b.dataset.v===mode)}
-function setMode(m){mode=m;stop();for(const b of $("views").querySelectorAll("[data-v]"))b.setAttribute("aria-pressed",b.dataset.v===m);$("walk").hidden=m!=="in";if(m==="in"){sel=null;walk.lv=level;walk.y=level*LH}refresh();animateDoors()}
+function setMode(m){mode=m;stop();for(const b of $("views").querySelectorAll("[data-v]"))b.setAttribute("aria-pressed",b.dataset.v===m);$("walk").hidden=m==="plan";if(m==="in"){sel=null;walk.lv=level;walk.y=level*LH}refresh();animateDoors()}
 $("views").onclick=e=>{const v=e.target.dataset.v;if(v)setMode(v)};
 $("hud").querySelector(".top").addEventListener("click",e=>{const v=e.target.dataset.v;if(v)setMode(v)});
 $("tabs").onclick=e=>{const t=e.target.dataset.t;if(!t)return;for(const b of $("tabs").children)b.setAttribute("aria-pressed",b.dataset.t===t);for(const p of document.querySelectorAll("[data-p]"))p.hidden=p.dataset.p!==t};
@@ -1107,10 +1123,10 @@ const birds=new T.Group();scene.add(birds);for(let i=0;i<9;i++){const b=new T.Gr
 const RAIN=900,rainPos=new Float32Array(RAIN*6),rainGeo=new T.BufferGeometry();for(let i=0;i<RAIN;i++){const x=(Math.random()-.5)*40,y=Math.random()*18,z=(Math.random()-.5)*40;rainPos.set([x,y,z,x,y-.45,z],i*6)}rainGeo.setAttribute("position",new T.BufferAttribute(rainPos,3));
 const rain=new T.LineSegments(rainGeo,new T.LineBasicMaterial({color:lin("#c3d6e8"),transparent:true,opacity:.55}));rain.visible=false;rain.frustumCulled=false;scene.add(rain);
 let running=false,prev=0,tick=0,daypass=false,movers=[];
-function needsLife(){return mode!=="plan"&&(daypass||store.get("birds",true)||/rain|storm/.test(cur.weather||"")||swimming||movers.length)}
+function needsLife(){return mode!=="plan"&&(daypass||store.get("birds",false)||/rain|storm/.test(cur.weather||"")||swimming||movers.length)}
 function life(){if(running)return;running=true;const step=now=>{if(!needsLife()||document.hidden){running=false;window.ALIVE=false;rain.visible=birds.visible=false;draw();return}requestAnimationFrame(step);if(now-prev<33)return;const dt=Math.min(.1,(now-prev)/1000);prev=now;tick+=dt;window.ALIVE=true;
 const b=bounds(),cx=(b.x0+b.x1)/2,cz=(b.y0+b.y1)/2;
-birds.visible=store.get("birds",true)&&hour>5.5&&hour<18.5&&!/rain|storm/.test(cur.weather||"");birds.children.forEach((bd,i)=>{const far=i<4?1:2.6,r=(9+i*1.7)*far,a=tick*(.22-i*.012)+i*1.9;bd.position.set(cx+Math.cos(a)*r,(6+(i%4)*1.3)*(far>1?1.8:1)+Math.sin(tick+i)*.5,cz+Math.sin(a)*r);bd.rotation.y=-a;for(const w of bd.children)w.rotation.z=w.userData.s*Math.sin(tick*9+i)*.5});
+birds.visible=store.get("birds",false)&&hour>5.5&&hour<18.5&&!/rain|storm/.test(cur.weather||"");birds.children.forEach((bd,i)=>{const far=i<4?1:2.6,r=(9+i*1.7)*far,a=tick*(.22-i*.012)+i*1.9;bd.position.set(cx+Math.cos(a)*r,(6+(i%4)*1.3)*(far>1?1.8:1)+Math.sin(tick+i)*.5,cz+Math.sin(a)*r);bd.rotation.y=-a;for(const w of bd.children)w.rotation.z=w.userData.s*Math.sin(tick*9+i)*.5});
 rain.visible=/rain|storm/.test(cur.weather||"");if(rain.visible){const sp=cur.weather==="storm"?17:11;for(let i=0;i<RAIN;i++){let y=rainPos[i*6+1]-sp*dt;if(y<0)y+=18;rainPos[i*6+1]=y;rainPos[i*6+4]=y-.45}rainGeo.attributes.position.needsUpdate=true;rain.position.set(camera.position.x,0,camera.position.z);if(cur.weather==="storm"&&Math.random()<.006)renderer.toneMappingExposure=3;else if(renderer.toneMappingExposure>2)renderer.toneMappingExposure=1.3}
 movers.forEach((m,i)=>{const t=tick*.5+i*2.1,hop=/rabbit|bird|chicken|duck/.test(m.userData.animal);m.position.set(Math.sin(t*.7)*.5,hop?Math.max(0,Math.sin(t*9))*.07:0,Math.cos(t*.5)*.5);m.rotation.y=Math.sin(t*.4)*1.2});
 house.traverse(m=>{const u=m.userData;if(u.steam!==undefined){m.position.y+=dt*.35;if(m.position.y>u.steam+.8)m.position.y=u.steam}if(u.drop!==undefined){m.position.y-=dt*2.4;if(m.position.y<.1)m.position.y=u.drop}if(u.spin)m.rotation.z+=dt*6;if(u.water)m.position.y+=Math.sin(tick*2.2)*.0006});
@@ -1153,9 +1169,23 @@ const pick=(label,list,get,set)=>{const s=el("select",{},...list.map(([v,n])=>ne
 const siteSel=pick("Where you are building",[["field","Countryside with hills"],["beach","Beach and ocean"],["flat","Flat open land"]],()=>cur.site||"field",v=>{cur.site=v;if(v==="beach"){cur.ground=TEX.sand?"sand":cur.ground;cur.groundc=TEX.sand?"#ffffff":"#e8d5a6"}landKey="";if(mode==="plan")setMode("orbit");changed()});
 const weatherSel=pick("Weather",[["clear","Clear"],["cloudy","Cloudy"],["rain","Rain"],["storm","Thunderstorm"],["hot","Heat wave"]],()=>cur.weather||"clear",v=>{cur.weather=v;painted="";if(mode==="plan")setMode("orbit");changed();life()});
 const dayBtn=button("Let the day pass",()=>{daypass=!daypass;dayBtn.textContent=daypass?"Stop the clock":"Let the day pass";if(daypass&&mode==="plan")setMode("orbit");life()});
-const birdBtn=button(store.get("birds",true)?"Birds: on":"Birds: off",()=>{const v=!store.get("birds",true);store.set("birds",v);birdBtn.textContent=v?"Birds: on":"Birds: off";life()});
+const birdBtn=button(store.get("birds",false)?"Birds: on":"Birds: off",()=>{const v=!store.get("birds",false);store.set("birds",v);birdBtn.textContent=v?"Birds: on":"Birds: off";life()});
 menu.append(...siteSel,...weatherSel,el("div",{className:"row"},dayBtn,birdBtn),el("h2",{textContent:"Check and clean up"}),button("Check my design",showCheck),checkBox,el("h2",{textContent:"Start fresh"}),button("New empty land",()=>{$("new")?.click()}));
 $("hmenu").addEventListener("click",()=>{siteSel[1].sync();weatherSel[1].sync();checkBox.textContent=""});
+
+/* ---------- big move pad: go anywhere in 3D and Walk ---------- */
+{const pad=$("walk"),key=(m,t,label)=>{const b=el("button",{type:"button",textContent:t});b.dataset.m=m;b.setAttribute("aria-label",label);return b};
+const goB=key("go","📍","Tap a spot to go there"),wallB=key("wall","Walls: walk through","Walls");wallB.className="wide";goB.setAttribute("aria-pressed",false);
+pad.textContent="";pad.append(key("tl","↺","Turn left"),key("f","▲","Forward"),key("tr","↻","Turn right"),key("l","◀","Left"),goB,key("r","▶","Right"),key("d","⤓","Down"),key("b","▼","Back"),key("u","⤒","Up"),wallB);
+for(const b of pad.children){b.oncontextmenu=e=>e.preventDefault();const m=b.dataset.m;
+if(m==="go")b.onclick=()=>{going=!going;goB.setAttribute("aria-pressed",going);if(going)say("Now tap the spot you want to go to.")};
+else if(m==="wall")b.onclick=()=>{ghost=!ghost;wallB.textContent=ghost?"Walls: walk through":"Walls: solid"};
+else{b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held=m;draw()};b.onpointerup=b.onpointercancel=b.onlostpointercapture=stop}}
+const upPrev=cv.onpointerup;cv.onpointerup=cv.onpointercancel=e=>{const d=drag;if(going&&mode!=="plan"&&e.type==="pointerup"&&d&&!d.moved){const g=onPlane(d.p,level*LH);touches.delete(e.pointerId);drag=null;
+if(g&&Math.hypot(g.x-cam.x,g.z-cam.z)<200){if(mode==="in"){walk.x=g.x;walk.z=g.z;climb();animateDoors()}else{cam.x=g.x;cam.z=g.z;cam.h=0;cam.dist=Math.min(cam.dist,9)}going=false;goB.setAttribute("aria-pressed",false);draw()}else say("Tap on the ground or a floor.");return}upPrev(e)}}
+cam.h=cam.h||0;walk.fly=0;
+document.addEventListener("contextmenu",e=>{if(!e.target.closest("input,textarea"))e.preventDefault()});
+const sharpBtn=button(sharp?"Graphics: sharp (slower)":"Graphics: fast",()=>{try{localStorage.setItem("homeStudio.sharp",sharp?"0":"1")}catch(e){}flush();location.reload()});birdBtn.after(sharpBtn);
 window.STUDIO={problems,doAct,addShape,life,cats};
 }
 </script>
