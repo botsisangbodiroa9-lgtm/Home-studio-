@@ -48,6 +48,9 @@ button{cursor:pointer}button[aria-pressed="true"]{background:var(--accent);borde
 label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}label.f input{width:104px}label.f select{min-width:130px}
 .sw{width:42px;height:38px;padding:0;background-size:cover}
 ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}li b{display:block}
+#subs{display:flex;gap:6px;overflow-x:auto;flex-wrap:nowrap;padding:4px 0}#subs button{white-space:nowrap;flex:none}
+#cats{flex-wrap:nowrap;overflow-x:auto}#cats button{white-space:nowrap;flex:none}
+.hud.side{max-height:calc(100% - 70px);flex-wrap:wrap-reverse;align-content:flex-end}
 </style>
 </head><body>
 <main>
@@ -317,13 +320,13 @@ const R=(t,x,y,w,h)=>({k:"r",t,x,y,w:w||ROOMS[t][0],h:h||ROOMS[t][1]});
 const I=(t,x,y,a=0)=>{const c=CAT[t],s=a%2;return{k:"i",t,x,y,a,w:s?c.d:c.w,h:s?c.w:c.d}};
 const turn=o=>{if(o.a!==undefined)return o.a;const c=CAT[o.t];return(o.w>o.h)!==(c.w>c.d)?1:0};
 const tall=o=>o.ht??CAT[o.t].h,lift=o=>o.el??CAT[o.t].sill??0;
-const isLamp=o=>o.k==="i"&&CAT[o.t]?.kit==="lamp";
+const isLamp=o=>o.k==="i"&&["lamp","chx"].includes(CAT[o.t]?.kit);
 const scaleOf=(r,k)=>r.sc?.[k]||1;
 const wallT=r=>r.wt??.2,wallH=r=>(r.t==="Patio"||r.t==="Balcony")&&!r.walls?0:(r.ht??2.7);
 const railOf=r=>wallH(r)?"none":r.rail||(r.t==="Balcony"?"glass":"none");
 function itemGroup(o,planMode){const c=CAT[o.t],g=new T.Group(),a=turn(o),w=a%2?o.h:o.w,d=a%2?o.w:o.h,col=o.c||c.c;
 if(isOpen(o)){let h=tall(o),y=lift(o);if(planMode){y=Math.min(y,.8);h=Math.min(h,1.2-y)}opening(g,Math.max(o.w,o.h),o.d??.2,h,col,c.v,c.kit==="door",y);g.rotation.y=o.w>=o.h?(a===2?Math.PI:0):(a===3?Math.PI/2:-Math.PI/2)}
-else{const body=new T.Group();KIT[c.kit](body,w,d,tall(o),col,c.kit==="curtain"&&o.shut?"shut":c.v);if(o.tx){body.rotation.x=o.tx*Math.PI/180;const low=new T.Box3().setFromObject(body).min.y;if(low<0)body.position.y=-low}g.add(body);g.rotation.y=-(a*90+(o.r||0))*Math.PI/180;g.position.y=lift(o)+(c.kit==="rug"||c.kit==="car"||c.kit==="tree"||c.kit==="slab"?0:.05)}
+else{const body=new T.Group();KIT[c.kit](body,w,d,tall(o),col,c.kit==="curtain"&&o.shut?(c.v||"")+":shut":c.v);if(o.tx){body.rotation.x=o.tx*Math.PI/180;const low=new T.Box3().setFromObject(body).min.y;if(low<0)body.position.y=-low}g.add(body);g.rotation.y=-(a*90+(o.r||0))*Math.PI/180;g.position.y=lift(o)+(c.kit==="rug"||c.kit==="car"||c.kit==="tree"||c.kit==="slab"?0:.05)}
 if(o.fin)g.traverse(m=>{if(!m.isMesh||m.material.transparent||m.material.emissive?.getHex())return;const q=m.material.clone();[q.roughness,q.metalness]={matte:[.95,0],gloss:[.12,.05],metal:[.28,.9]}[o.fin];if(envMap&&o.fin!=="matte"){q.envMap=envMap;q.envMapIntensity=.55}m.material=q});
 if(o.parts||o.skin||o.all||o.ptex||o.rough!==undefined||o.met!==undefined||o.op!==undefined)g.traverse(m=>{if(!m.isMesh)return;const was=partKey(m.material),special=m.material.transparent||!!m.material.emissive?.getHex(),now=o.parts?.[was]||(special?null:o.all),tk=o.ptex?.[was]||(special?null:o.skin);const q=m.material.clone();
 if(tk&&TEX[tk]){q.map=scaled(tk,o.ts||1);q.bumpMap=q.map;q.bumpScale=.012}if(now)q.color.copy(lin(now));if(o.rough!==undefined&&!special)q.roughness=o.rough;if(o.met!==undefined&&!special){q.metalness=o.met}if(envMap&&(q.roughness<.35||q.metalness>.3)){q.envMap=envMap;q.envMapIntensity=.55}
@@ -334,6 +337,225 @@ const scaledC={};function scaled(k,f){if(f===1)return tex(k);const key=k+f;if(!s
 const partKey=m=>"#"+m.color.clone().convertLinearToSRGB().getHexString();
 /* the separate colours an item is made of, so each one can be repainted */
 function partsOf(o){const g=itemGroup({...o,parts:undefined,skin:undefined,all:undefined,ptex:undefined},false),seen=new Set();g.traverse(m=>{if(m.isMesh)seen.add(partKey(m.material))});dispose(g);return[...seen].slice(0,14)}
+/* ====================================================================== BIG CATALOGUE */
+Object.assign(TEX,{
+granite:[1,g=>{g.fillStyle="#3a3a3e";g.fillRect(0,0,512,512);for(let i=0;i<14000;i++){g.fillStyle=["#0e0e10","#77767a","#a9a39a","#222226"][i%4];g.fillRect(rnd()*512,rnd()*512,1+rnd()*4,1+rnd()*4)}}],
+granitewhite:[1,g=>{g.fillStyle="#e4e1da";g.fillRect(0,0,512,512);for(let i=0;i<12000;i++){g.fillStyle=["#8d8a85","#bfb8ad","#55534f","#fff"][i%4];g.fillRect(rnd()*512,rnd()*512,1+rnd()*4,1+rnd()*3)}}],
+granitebrown:[1,g=>{g.fillStyle="#7a5a43";g.fillRect(0,0,512,512);for(let i=0;i<14000;i++){g.fillStyle=["#2c1d14","#b98e68","#d8bd97","#4a3022"][i%4];g.fillRect(rnd()*512,rnd()*512,1+rnd()*5,1+rnd()*4)}}],
+quartz:[1,g=>{g.fillStyle="#f1efea";g.fillRect(0,0,512,512);noise(g,6000,.08);g.strokeStyle="rgba(120,115,105,.25)";for(let i=0;i<8;i++){g.lineWidth=1+rnd()*2;g.beginPath();g.moveTo(0,rnd()*512);g.bezierCurveTo(150,rnd()*512,350,rnd()*512,512,rnd()*512);g.stroke()}}],
+cobble:[1.2,g=>bricks(g,"#8e877d","#4c473f",9,7,.25)],gravel:[1.5,g=>{g.fillStyle="#9b948a";g.fillRect(0,0,512,512);for(let i=0;i<5000;i++){g.fillStyle=shade("#a8a096",.6+rnd()*.8);g.beginPath();g.arc(rnd()*512,rnd()*512,2+rnd()*5,0,7);g.fill()}}],
+chevron:[1,g=>{for(let x=0;x<4;x++)for(let y=-1;y<11;y++){g.fillStyle=shade("#b08458",.8+rnd()*.4);g.beginPath();const a=x%2?-48:48;g.moveTo(x*128,y*52);g.lineTo(x*128+128,y*52+a);g.lineTo(x*128+128,y*52+a+52);g.lineTo(x*128,y*52+52);g.fill()}}],
+logs:[1.2,g=>ribs(g,"#8a5a34",6)],cladding:[1,g=>ribs(g,"#d9d5cc",8)],greenwall:[1,g=>{g.fillStyle="#2f4d26";g.fillRect(0,0,512,512);for(let i=0;i<5000;i++){g.fillStyle=["#3f6b30","#5d8a40","#7ba64f","#2b4a22"][i%4];g.beginPath();g.ellipse(rnd()*512,rnd()*512,8,4,rnd()*7,0,7);g.fill()}}],
+glassblock:[.8,g=>tiles(g,"#bfe0ea",4,"#8aa4ac")]});
+Object.assign(FLOORS,{granite:"Black granite",granitewhite:"White granite",granitebrown:"Brown granite",quartz:"Quartz",chevron:"Chevron wood",cobble:"Cobbles",gravel:"Gravel",hexagon:"Hexagon",terrazzo:"Terrazzo",mosaic:"Mosaic",checker:"Checkers"});
+Object.assign(WALLM,{logs:"Log wall",cladding:"Board cladding",greenwall:"Green wall",glassblock:"Glass blocks",granite:"Granite",cobble:"Cobble stone",subway:"Subway tile",mosaic:"Mosaic"});
+for(const[k,n]of[["ironblue","Blue IBR sheet"],["irongreen","Green IBR sheet"],["ironwhite","White sheet"],["shingle","Wood shingles"],["greentile","Green tile"],["bluetile","Blue tile"]]){ROOFM[k]=n;$("roofm").add(new Option(n,k))}
+TEX.ironblue=[.8,g=>ribs(g,"#3b5c80",10)];TEX.irongreen=[.8,g=>ribs(g,"#3f6b52",10)];TEX.ironwhite=[.8,g=>ribs(g,"#d5d8da",10)];TEX.shingle=[1.5,g=>bricks(g,"#8a6542","#43301f",12,9,.25)];TEX.greentile=[1.5,g=>bricks(g,"#47705a","#1f342a",9,8,.14)];TEX.bluetile=[1.5,g=>bricks(g,"#3f5f8a","#1e2d44",9,8,.14)];
+
+const PAL={white:"#eeece6",black:"#1f2023",grey:"#7d828a",charcoal:"#3a3d42",cream:"#e4d8c3",sand:"#c4b08c",oak:"#c9a676",walnut:"#5e3f2a",cherry:"#8a3f2a",navy:"#27395a",blue:"#2f6fb5",teal:"#1f7a78",green:"#3f6b4a",sage:"#8a9e86",red:"#a8323a",wine:"#6d1f30",pink:"#d98aa0",mustard:"#c99a2e",orange:"#c8682c",purple:"#5b4a86",gold:"#c9a24b",silver:"#bfc3c8",brown:"#7a5236",tan:"#b08960",olive:"#6e7040",lilac:"#b7a3cf",sky:"#8fc1e3",yellow:"#e3bc3a"};
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const put=(cat,sub,name,w,d,h,c,kit,v,sill)=>{reg(cat,name,w,d,h,c,kit,v,sill);CAT[name].sub=sub};
+const ball=(g,r,x,y,z,m,sy=1)=>S(g,r,x,y,z,m,sy);
+const rod=(g,a,b,r,m)=>{const A=new T.Vector3(...a),B_=new T.Vector3(...b),d=B_.clone().sub(A),o=new T.Mesh(new T.CylinderGeometry(r,r,d.length(),8),m);o.position.copy(A).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return add(g,o)};
+
+/* ---- tables: shape | base | top ---- */
+KIT.tbl=(g,w,d,h,c,v)=>{const[shape,base,top]=v.split("|"),tm=top==="glass"?GLASS():M(c,{map:top==="paint"?"plaster":top,r:/marble|granite|quartz/.test(top)?.18:.5}),dark=METAL("#26282c"),wd=WOODm(shade(c,.75)),lm=base==="hairpin"||base==="cross"?dark:wd,th=base==="slab"?.09:.045;
+if(shape==="round"||shape==="oval"){const t=C(g,.5,.5,th,0,h-th,0,tm,56);t.scale.set(w,1,d)}else B(g,w,th,d,0,h-th,0,tm,shape==="soft"?.05:.008);
+const u=h-th,ix=w*(shape==="round"||shape==="oval"?.3:.43),iz=d*(shape==="round"||shape==="oval"?.3:.4);
+if(base==="pedestal"){C(g,.06,.09,u,0,0,0,lm);C(g,Math.min(w,d)*.28,Math.min(w,d)*.3,.03,0,0,0,lm)}
+else if(base==="trestle"){for(const i of[-1,1]){B(g,.07,u-.05,d*.55,i*ix*.85,.05,0,lm);B(g,.1,.05,d*.75,i*ix*.85,0,0,lm)}B(g,ix*1.7,.07,.05,0,u*.3,0,lm)}
+else if(base==="hairpin"){for(const i of[-1,1])for(const j of[-1,1]){rod(g,[i*ix,u,j*iz],[i*ix*1.05,.01,j*iz*.8],.008,dark);rod(g,[i*ix*.82,u,j*iz],[i*ix*1.05,.01,j*iz*.8],.008,dark)}}
+else if(base==="cross"){for(const i of[-1,1]){rod(g,[i*ix*.9,u,-iz],[i*ix*.9,0,iz],.028,dark);rod(g,[i*ix*.9,u,iz],[i*ix*.9,0,-iz],.028,dark)}}
+else if(base==="slab"){for(const i of[-1,1])B(g,.09,u,d*.8,i*ix*.95,0,0,tm)}
+else if(base==="drum"){const m=C(g,.5,.5,u,0,0,0,lm,32);m.scale.set(w*.55,1,d*.55)}
+else for(const i of[-1,1])for(const j of[-1,1])C(g,.032,base==="tapered"?.016:.032,u,i*ix,0,j*iz,lm,12)};
+{const shapes={rect:["Rectangle",[1.8,.9]],soft:["Soft edge",[1.6,.9]],square:["Square",[1,1]],round:["Round",[1.2,1.2]],oval:["Oval",[2,1.05]]},bases={legs:"four leg",tapered:"tapered leg",pedestal:"pedestal",trestle:"trestle",hairpin:"hairpin",cross:"cross frame",slab:"slab end",drum:"drum"},tops={oak:["oak","#ffffff"],walnut:["walnut","#ffffff"],marble:["marble","#ffffff"],granite:["granite","#ffffff"],glass:["glass","#cfe0ea"],white:["paint","#f1f0ec"],black:["paint","#222327"],quartz:["quartz","#ffffff"]};
+const kinds=[["Dining tables",.76,1],["Coffee tables",.42,.65],["Side tables",.55,.42],["Console tables",.82,0]];
+let k=0;for(const[sub,h,scale]of kinds)for(const[sk,[sn,[w,d]]]of Object.entries(shapes))for(const[bk,bn]of Object.entries(bases))for(const[tk,[tm,tc]]of Object.entries(tops)){k++;
+if(sub!=="Dining tables"&&k%3)continue;const W_=scale?+(w*scale).toFixed(2):1.4,D=scale?+(d*scale).toFixed(2):.4;put("Tables",sub,`${cap(tk)} ${sn.toLowerCase()} ${bn} ${sub.slice(0,-1).toLowerCase()}`,W_,D,h,tc,"tbl",`${sk}|${bk}|${tm}`)}}
+
+/* ---- chairs: back | legs ---- */
+KIT.chr=(g,w,d,h,c,v)=>{const[back,leg]=v.split("|"),f=FAB(c),lm=leg==="metal"||leg==="sled"?METAL("#2a2c30"):leg==="gold"?METAL("#c9a24b"):WOODm(leg==="dark"?"#4a2f1f":"#c9a676");
+if(leg==="pedestal"){C(g,.035,.035,.42,0,0,0,METAL("#999"));C(g,w*.42,w*.44,.03,0,0,0,METAL("#333"))}else if(leg==="sled")for(const i of[-1,1]){rod(g,[i*w*.42,.01,-d*.4],[i*w*.42,.01,d*.4],.012,lm);rod(g,[i*w*.42,.01,d*.3],[i*w*.4,.44,d*.3],.012,lm);rod(g,[i*w*.42,.01,-d*.3],[i*w*.4,.44,-d*.3],.012,lm)}else legs(g,w,d,.44,lm,.045);
+B(g,w,.08,d,0,.42,0,f,.03);const bh=h-.5,z=-d/2+.035;
+if(back==="solid")B(g,w,bh,.05,0,.5,z,f,.025);else if(back==="round"){const m=C(g,w/2,w/2,.05,0,0,0,f,32);m.rotation.x=Math.PI/2;m.position.set(0,h-w/2,z);for(const i of[-1,1])C(g,.012,.012,h-w/2-.45,i*w*.3,.45,z,lm,8)}
+else if(back==="ladder"){for(const i of[-1,1])C(g,.02,.02,bh,i*w*.44,.5,z,lm,8);for(let k=0;k<4;k++)B(g,w*.9,.04,.02,0,.56+k*bh/4,z,f)}else if(back==="spindle"){for(let k=0;k<6;k++)C(g,.01,.01,bh-.05,-w*.4+k*w*.16,.5,z,lm,8);B(g,w,.08,.035,0,h-.08,z,f,.015)}
+else if(back==="wing"){B(g,w,bh,.1,0,.5,z,f,.05);for(const i of[-1,1])B(g,.07,bh*.6,.2,i*(w/2-.035),h-bh*.62,z+.1,f,.03);for(const i of[-1,1])B(g,.08,.2,d*.8,i*(w/2-.02),.5,.02,f,.03)}
+else if(back==="arms"){B(g,w,bh,.06,0,.5,z,f,.03);for(const i of[-1,1]){B(g,.06,.04,d*.85,i*(w/2),.66,0,lm,.015);C(g,.015,.015,.2,i*(w/2),.46,d*.3,lm,8)}}};
+for(const[bk,bn]of Object.entries({solid:"padded",round:"round back",ladder:"ladder back",spindle:"spindle",wing:"wingback",arms:"arm"}))for(const lg of["oak","dark","metal","gold","sled","pedestal"])for(const col of["white","black","grey","navy","green","mustard","tan"]){const i=bn.length+lg.length+col.length;if(i%2&&col!=="black")continue;put("Chairs",cap(bn)+" chairs",`${cap(col)} ${bn} chair, ${lg}`,bk==="wing"?.75:.5,bk==="wing"?.75:.52,bk==="wing"?1.15:.92,PAL[col],"chr",`${bk}|${lg}`)}
+for(const col of["black","white","oak","walnut","red","grey","navy","tan"])for(const[n,v,h]of[["bar stool","stool",.75],["bench","bench",.46],["office chair","office",1.15]])put("Chairs",n==="bench"?"Benches":n==="bar stool"?"Bar stools":"Office chairs",`${cap(col)} ${n}`,v==="bench"?1.4:.55,v==="bench"?.4:.55,h,PAL[col],"chair",v);
+
+/* ---- sofas ---- */
+KIT.sof=(g,w,d,h,c,v)=>{const[arm,back,leg]=v.split("|"),f=FAB(c),f2=FAB(shade(c,1.1)),lift_=leg==="low"?.03:.13,aw=arm==="wide"?.26:arm==="none"?0:.15;
+if(leg==="low")B(g,w*.96,.04,d*.92,0,0,0,M("#111"));else legs(g,w,d,lift_,leg==="gold"?METAL("#c9a24b"):WOODm("#3b281b"),.06);
+B(g,w,.22,d,0,lift_,0,f,arm==="roll"?.09:.04);B(g,w,h-lift_-.22,.2,0,lift_+.2,-d/2+.1,f,.07);
+if(aw)for(const i of[-1,1]){const x=i*(w/2-aw/2);B(g,aw,.3,d,x,lift_+.2,0,f,.05);if(arm==="roll"){const r=C(g,aw*.62,aw*.62,d,0,0,0,f,20);r.rotation.x=Math.PI/2;r.position.set(x,lift_+.5,0)}}
+const n=Math.max(1,Math.round((w-2*aw)/.65)),cw=(w-2*aw)/n;for(let i=0;i<n;i++){const x=-w/2+aw+cw*(i+.5);B(g,cw-.015,.14,d-.22,x,lift_+.22,.1,f2,.06);
+if(back==="cushion")B(g,cw-.04,h*.42,.18,x,lift_+.36,-d/2+.27,f2,.08);else if(back==="tufted"){B(g,cw,h*.4,.08,x,lift_+.36,-d/2+.22,f2,.03);for(let a=0;a<3;a++)for(let b=0;b<2;b++)ball(g,.018,x-cw*.3+a*cw*.3,lift_+.46+b*h*.15,-d/2+.265,FAB(shade(c,.55)))}else if(back==="channel")for(let a=0;a<4;a++)B(g,cw/4-.012,h*.42,.1,x-cw*.375+a*cw/4,lift_+.36,-d/2+.23,f2,.045)}};
+for(const[ak,an]of Object.entries({slim:"slim arm",wide:"wide arm",roll:"rolled arm",none:"armless"}))for(const[bk,bn]of Object.entries({cushion:"cushion",tufted:"buttoned",channel:"channel"}))for(const[sz,w]of[["armchair",.95],["2 seater",1.6],["3 seater",2.2],["4 seater",2.9]])for(const col of["grey","cream","navy","green","tan","black","wine","mustard"]){if((an.length+bn.length+w*10+col.length|0)%4)continue;put("Living",sz==="armchair"?"Armchairs":"Sofas",`${cap(col)} ${bn} ${an} ${sz}`,w,.92,.85,PAL[col],"sof",`${ak}|${bk}|${col==="black"||col==="wine"?"gold":col==="cream"?"low":"wood"}`)}
+
+/* ---- beds ---- */
+KIT.bd=(g,w,d,h,c,v)=>{const[head,base]=v.split("|"),wd=base==="black"?WOODm("#222"):base==="white"?WOODm("#eee"):WOODm(base==="oak"?"#c9a676":"#5e3f2a"),f=FAB(c),z=-d/2+.06;
+if(base==="float"){B(g,w*.85,.12,d*.85,0,0,0,M("#111"));B(g,w+.1,.1,d+.05,0,.12,0,WOODm("#5e3f2a"),.02)}else{B(g,w,.24,d,0,.08,0,wd,.03);legs(g,w,d,.08,wd,.07)}
+B(g,w-.08,.22,d-.14,0,.3,.03,FAB("#f3f1ec"),.08);B(g,w-.02,.09,d*.64,0,.47,d*.17,FAB(shade(c,1.15)),.04);B(g,w,.03,.3,0,.56,d*.3,f,.012);
+const n=w<1.2?1:2;for(let i=0;i<n;i++){B(g,w/n-.14,.14,.38,(i-(n-1)/2)*w/n,.5,-d/2+.36,FAB("#fbfaf7"),.065);B(g,w/n*.45,.1,.24,(i-(n-1)/2)*w/n,.54,-d/2+.6,f,.045)}
+if(head==="flat")B(g,w,h,.09,0,0,z-.02,f,.035);else if(head==="tall")B(g,w+.3,h*1.5,.1,0,0,z-.02,f,.045);else if(head==="channel")for(let i=0;i<8;i++)B(g,(w+.1)/8-.01,h*1.15,.09,-(w+.1)/2+(w+.1)/8*(i+.5),0,z,f,.04);
+else if(head==="tufted"){B(g,w+.1,h*1.2,.09,0,0,z-.02,f,.035);for(let a=0;a<6;a++)for(let b=0;b<3;b++)ball(g,.022,-w*.4+a*w*.16,.65+b*h*.17,z+.035,FAB(shade(c,.5)))}
+else if(head==="arched"){B(g,w,h*.8,.08,0,0,z,f,.02);const m=C(g,w/2,w/2,.078,0,0,0,f,40);m.rotation.x=Math.PI/2;m.scale.z=.5;m.position.set(0,h*.8,z)}
+else if(head==="slats")for(let i=0;i<=10;i++)B(g,.04,h,.04,-w/2+i*w/10,0,z,wd);
+else if(head==="canopy"){B(g,w,h,.08,0,0,z,f,.03);for(const i of[-1,1])for(const j of[-1,1])C(g,.025,.025,2.2,i*(w/2-.03),0,j*(d/2-.03),wd,10);for(const i of[-1,1]){rod(g,[i*(w/2-.03),2.2,-d/2+.03],[i*(w/2-.03),2.2,d/2-.03],.02,wd);rod(g,[-w/2+.03,2.2,i*(d/2-.03)],[w/2-.03,2.2,i*(d/2-.03)],.02,wd)}}};
+for(const[hk,hn]of Object.entries({flat:"plain",tall:"tall headboard",channel:"channel",tufted:"buttoned",arched:"arched",slats:"slatted",canopy:"four poster"}))for(const[sn,w,d]of[["single",.95,1.95],["double",1.4,2],["queen",1.55,2.05],["king",1.85,2.1],["super king",2.05,2.15]])for(const[bs,col]of[["walnut","cream"],["oak","sage"],["black","charcoal"],["white","pink"],["float","navy"],["walnut","wine"]]){if((hn.length+sn.length+col.length)%3)continue;put("Bedroom",cap(sn)+" beds",`${cap(col)} ${hn} ${sn} bed`,w,d,1.15,PAL[col],"bd",`${hk}|${bs}`)}
+for(const col of["white","black","oak","walnut","sage","navy","grey"])for(const[n,sub,w,d,h,v]of[["2 door wardrobe","Wardrobes",1.2,.6,2.2,0],["4 door wardrobe","Wardrobes",2.4,.62,2.4,0],["wall to wall wardrobe","Wardrobes",3.6,.62,2.6,0],["bedside drawers","Bedside",.5,.45,.55,"drawers"],["wide chest","Drawers",1.6,.5,.85,"drawers"],["tall chest","Drawers",.8,.45,1.3,"drawers"]])put("Bedroom",sub,`${cap(col)} ${n}`,w,d,h,PAL[col],"cabinet",v)
+
+/* ---- televisions and tech ---- */
+KIT.tvx=(g,w,d,h,c,v)=>{const sh=h,sw=w;B(g,sw,sh,.04,0,0,0,GLOSS(c),.006);const s=M("#0c1420",{r:.08,m:.4});B(g,sw-.03,sh-.03,.004,0,.015,.022,s).userData.screen=1;
+if(v==="stand"){B(g,.06,.12,.04,0,-.1,0,METAL("#222"));B(g,sw*.4,.015,.22,0,-.115,0,METAL("#222"))}if(v==="feet")for(const i of[-1,1])rod(g,[i*sw*.3,0,0],[i*sw*.36,-.09,.1],.012,METAL("#999"));if(v==="frame")for(const[a,b,x,y]of[[sw+.08,.04,0,-.04],[sw+.08,.04,0,sh],[.04,sh,-sw/2-.02,0],[.04,sh,sw/2+.02,0]])B(g,a,b,.05,x,y,0,WOODm("#8d6038"))};
+for(const inch of[32,43,50,55,65,75,85,98])for(const[vk,vn]of[["wall","wall"],["stand","stand"],["feet","slim leg"],["frame","art frame"]])for(const[cn,cc]of[["black","#08090b"],["silver","#8b9096"],["white","#e8e8e6"]]){const w=+(inch*.0221).toFixed(2);put("TV & tech","TVs",`${inch}" ${cn} ${vn} TV`,w,.24,+(w*.57).toFixed(2),cc,"tvx",vk,vk==="stand"||vk==="feet"?.6:1.1)}
+KIT.tvunit=(g,w,d,h,c,v)=>{const m=WOODm(c);if(v==="float"){B(g,w,h*.6,d,0,h*.4,0,m,.015)}else{legs(g,w,d,.14,METAL("#222"),.05);B(g,w,h-.14,d,0,.14,0,m,.012)}const n=Math.round(w/.6);for(let i=0;i<n;i++){const x=-w/2+w/n*(i+.5);if(v==="slats")for(let k=0;k<8;k++)B(g,.02,h-.2,.01,x-w/n*.4+k*w/n*.11,.17,d/2+.005,WOODm(shade(c,.7)));else B(g,w/n-.02,h*.4,.012,x,v==="float"?h*.5:.22,d/2,WOODm(shade(c,1.12)))}};
+for(const col of["white","black","oak","walnut","grey","navy"])for(const w of[1.4,1.8,2.4,3.2])for(const[v,n]of[["float","floating"],["legs","leg"],["slats","slatted"]])put("TV & tech","TV stands",`${cap(col)} ${n} TV stand ${w} m`,w,.42,.55,PAL[col],"tvunit",v);
+KIT.gad=(g,w,d,h,c,v)=>{const m=GLOSS(c);if(v==="speaker"){B(g,w,h,d,0,0,0,M(c,{r:.6}),.02);for(const y of[h*.7,h*.35]){const s=C(g,w*.32,w*.32,.02,0,0,0,GLOSS("#111"));s.rotation.x=Math.PI/2;s.position.set(0,y,d/2)}}else if(v==="bar")B(g,w,h,d,0,0,0,M(c,{r:.6}),.03);else if(v==="laptop"){B(g,w,.018,d,0,0,0,m);const s=B(g,w,h,.012,0,.018,-d/2,m);B(g,w-.03,h-.03,.003,0,.033,-d/2+.008,M("#3a6ea8",{e:"#24486e"}))}else if(v==="pc"){B(g,.62,.36,.025,0,.14,-d*.2,m);B(g,.57,.32,.003,0,.16,-d*.2+.015,M("#3a6ea8",{e:"#24486e"}));C(g,.02,.02,.14,0,0,-d*.22,METAL("#888"));B(g,.2,.012,.14,0,0,-d*.22,METAL("#888"));B(g,.42,.015,.14,0,0,d*.2,M("#333"));B(g,.18,h,.4,w/2-.1,0,-d*.1,m,.01)}else if(v==="heater"){for(let i=0;i<8;i++)B(g,w/10,h-.06,d,-w/2+w/8*(i+.5),.06,0,M(c,{r:.3,m:.4}),.015)}else if(v==="standfan"){C(g,w*.4,w*.42,.04,0,0,0,m);C(g,.018,.018,h-.3,0,0,0,METAL("#aaa"));const t=new T.Mesh(new T.TorusGeometry(w*.45,.01,8,32),METAL("#ccc"));t.position.set(0,h-.22,0);add(g,t);for(let i=0;i<4;i++){const b=B(g,.09,w*.4,.01,0,0,0,m);b.geometry.translate(0,w*.2,0);b.position.set(0,h-.22,0);b.rotation.z=i*1.571}}else B(g,w,h,d,0,0,0,m,.02)};
+for(const col of["black","white","silver","walnut"]){const c=PAL[col];for(const[n,sub,w,d,h,v,sill]of[["tower speaker","Sound",.28,.32,1.1,"speaker"],["shelf speaker","Sound",.2,.22,.34,"speaker",.55],["subwoofer","Sound",.4,.4,.45,"speaker"],["soundbar","Sound",1.1,.1,.08,"bar",.55],["game console","Gaming",.32,.24,.08,"box",.55],["gaming PC","Computers",1.3,.55,.48,"pc",.76],["laptop","Computers",.34,.24,.22,"laptop",.76],["printer","Computers",.45,.38,.22,"box",.76],["oil heater","Appliances",.6,.22,.62,"heater"],["standing fan","Appliances",.5,.5,1.3,"standfan"],["air fryer","Appliances",.3,.34,.34,"box",.9],["kettle","Appliances",.18,.18,.26,"box",.9]])put("TV & tech",sub,`${cap(col)} ${n}`,w,d,h,c,"gad",v,sill)}
+
+/* ---- windows and doors: style + extras ---- */
+const baseOpening=opening;
+opening=function(g,w,d,h,c,v,door,y0){const[base,x]=String(v).split("+");baseOpening(g,w,d,h,c,base,door,y0);if(!x)return;const bar=METAL("#2b2d31"),fr=M(c,{r:.4}),z=d/2+.04;
+if(x==="bars"){for(let i=1;i<w/.13;i++)B(g,.012,h,.012,-w/2+i*.13,y0,z,bar);for(const y of[.15,.5,.85])B(g,w,.018,.012,0,y0+h*y,z,bar)}
+if(x==="scroll"){for(let i=1;i<w/.3;i++){B(g,.012,h,.012,-w/2+i*.3,y0,z,bar);const t=new T.Mesh(new T.TorusGeometry(.11,.008,6,20),bar);t.position.set(-w/2+i*.3-.15,y0+h/2,z);add(g,t)}B(g,w,.018,.012,0,y0+h*.2,z,bar);B(g,w,.018,.012,0,y0+h*.8,z,bar)}
+if(x==="shutters")for(const i of[-1,1]){const sw=Math.min(.6,w*.4),cx=i*(w/2+sw/2+.02);B(g,sw,h,.035,cx,y0,z,fr);for(let k=1;k<h/.1;k++)B(g,sw*.82,.035,.012,cx,y0+k*.1,z+.022,M(shade(c,.75)))}
+if(x==="blinds")for(let k=0;k<h/.09;k++)B(g,w-.08,.05,.008,0,y0+k*.09,-d/2-.02,M("#e8e4da",{r:.8}));
+if(x==="arch"){const t=new T.Mesh(new T.TorusGeometry(w/2,.04,8,40,Math.PI),fr);t.position.set(0,y0+h,0);t.scale.y=.6;add(g,t);const gl=new T.Mesh(new T.CircleGeometry(w/2,40,0,Math.PI),GLASS());gl.position.set(0,y0+h,0);gl.scale.y=.6;add(g,gl)}
+if(x==="cross"){for(const i of[1,2])B(g,.025,h,d+.04,-w/2+i*w/3,y0,0,fr);for(const k of[1,2])B(g,w,.025,d+.04,0,y0+k*h/3,0,fr)}
+if(x==="sill"){B(g,w+.2,.06,d+.18,0,y0-.06,.04,M("#d9d5cc"));B(g,w+.2,.09,d+.1,0,y0+h,.02,M("#d9d5cc"))}
+if(x==="gate"){for(let i=0;i<=w/.11;i++)B(g,.014,h-.05,.014,-w/2+i*.11,y0,z+.04,bar);for(const y of[.02,.33,.66,.97])B(g,w,.025,.018,0,y0+h*y,z+.04,bar)}
+if(x==="canopy"){B(g,w+.5,.07,.75,0,y0+h+.12,z+.3,M("#3a3d42"));for(const i of[-1,1])rod(g,[i*(w/2+.15),y0+h-.3,z],[i*(w/2+.15),y0+h+.12,z+.6],.018,bar)}
+if(x==="pillars"){for(const i of[-1,1])C(g,.11,.11,h+.25,i*(w/2+.22),y0,z+.25,M("#f1efe8"));B(g,w+.75,.2,.5,0,y0+h+.25,z+.2,M("#f1efe8"))}
+if(x==="lights")for(const i of[-1,1])B(g,.09,.22,.09,i*(w/2+.2),y0+h*.72,z,M("#ffe2a8",{e:"#ffcf7a"}))};
+const FR={white:"#f1f1ee",black:"#23262b",bronze:"#6b4f3a",oak:"#c9a676",walnut:"#5e3f2a",grey:"#8d9298",green:"#3f5e4a",blue:"#2f4a70",red:"#7d2f2a"};
+for(const[v,vn,w,h,s]of[["sliding","sliding",1.8,1.2,.9],["casement","casement",1.2,1.2,.9],["picture","picture",2.4,1.5,.6],["grid","cottage",1.5,1.2,.9],["awning","awning",1.2,.8,1.2],["louvre","louvre",.9,1.2,.9],["steel","steel",1.5,1.5,.6]])for(const[cn,cc]of Object.entries(FR))for(const[x,xn]of[["",""],["bars"," with burglar bars"],["scroll"," with scroll bars"],["shutters"," with shutters"],["arch"," arched top"],["blinds"," with blinds"],["sill"," with stone sill"]]){if((vn.length+cn.length+xn.length)%2)continue;put("Windows",cap(vn),`${cap(cn)} ${vn} window${xn}`,w,.25,h,cc,"win",x?v+"+"+x:v,s)}
+for(const[v,vn,w,h]of[["front","front",1.05,2.2],["single","plain",.9,2.1],["double","double",1.7,2.2],["sliding","sliding glass",2.4,2.2],["french","French",1.7,2.2],["garage","garage",2.6,2.2],["arch","archway",1.4,2.3]])for(const[cn,cc]of Object.entries(FR))for(const[x,xn]of[["",""],["gate"," with security gate"],["canopy"," with canopy"],["pillars"," with pillars"],["lights"," with wall lights"],["cross"," with glazing bars"]]){if(x==="cross"&&!/sliding|French/.test(vn))continue;if(v==="arch"&&x==="gate")continue;if((vn.length+cn.length+xn.length)%2)continue;put("Doors",cap(vn),`${cap(cn)} ${vn} door${xn}`,x==="pillars"?w:w,.25,h,cc,"door",x?v+"+"+x:v)}
+
+/* ---- chandeliers and lights ---- */
+KIT.chx=(g,w,d,h,c,v)=>{const m=METAL(c),glow=M("#fff2cf",{e:"#ffd98a"}),R_=w/2,y=h-.6;C(g,.008,.008,.45,0,h-.45,0,m,8);C(g,.07,.07,.025,0,h-.025,0,m);
+const ring=(r,yy,n,drop)=>{const t=new T.Mesh(new T.TorusGeometry(r,.014,8,40),m);t.rotation.x=Math.PI/2;t.position.y=yy;add(g,t);for(let i=0;i<n;i++){const a=i/n*6.283,x=Math.cos(a)*r,z=Math.sin(a)*r;ball(g,.03,x,yy+.05,z,glow);if(drop)ball(g,.016,x,yy-.09,z,GLASS(),2.2);rod(g,[0,h-.45,0],[x,yy,z],.004,m)}};
+if(v==="ring")ring(R_,y,12);else if(v==="tiers"){ring(R_,y,12,1);ring(R_*.65,y+.14,8,1);ring(R_*.3,y+.27,5,1)}else if(v==="arms")for(let i=0;i<8;i++){const a=i/8*6.283,x=Math.cos(a)*R_,z=Math.sin(a)*R_;rod(g,[0,y+.05,0],[x*.6,y-.08,z*.6],.012,m);rod(g,[x*.6,y-.08,z*.6],[x,y+.05,z],.012,m);C(g,.012,.012,.08,x,y+.05,z,M("#fff"));ball(g,.025,x,y+.16,z,glow,1.6)}
+else if(v==="crystal"){ring(R_*.8,y+.1,8,1);for(let i=0;i<70;i++){const a=i*2.4,r=R_*.75*Math.sqrt((i%23)/23);ball(g,.022,Math.cos(a)*r,y+.05-(1-r/R_)*.22-(i%3)*.03,Math.sin(a)*r,GLASS(),1.8)}}
+else if(v==="globes")for(let i=0;i<7;i++){const a=i*.9,r=i?R_*.75:0,yy=y-(i%3)*.14;rod(g,[0,h-.45,0],[Math.cos(a)*r,yy,Math.sin(a)*r],.006,m);ball(g,w*.11,Math.cos(a)*r,yy,Math.sin(a)*r,glow)}
+else if(v==="sputnik")for(let i=0;i<18;i++){const a=i*2.4,b=Math.acos(1-2*(i+.5)/18),x=Math.sin(b)*Math.cos(a)*R_,yy=y+Math.cos(b)*R_*.55,z=Math.sin(b)*Math.sin(a)*R_;rod(g,[0,y,0],[x,yy,z],.007,m);ball(g,.028,x,yy,z,glow)}
+else if(v==="drum"){const s=new T.Mesh(new T.CylinderGeometry(R_,R_,.28,40,1,true),M("#f3e6cc",{r:.9,e:"#b89a62"}));s.material.side=T.DoubleSide;s.position.y=y;add(g,s);ring(R_,y-.14,0)}
+else{for(let i=0;i<14;i++){const x=-R_+i*w/13,l=.12+.2*Math.abs(Math.sin(i*1.7));rod(g,[x,h,0],[x,y+.15-l,0],.003,m);ball(g,.03,x,y+.15-l,0,glow,1.5)}B(g,w,.03,.12,0,h-.03,0,m)}};
+for(const[v,vn]of Object.entries({ring:"halo",tiers:"three tier",arms:"candle arm",crystal:"crystal",globes:"globe cluster",sputnik:"starburst",drum:"drum shade",rain:"raindrop"}))for(const[cn,cc]of[["gold","#c9a24b"],["silver","#d6d9dc"],["black","#1d1f23"],["bronze","#8a6440"],["copper","#b87333"]])for(const[sn,w]of[["small",.6],["large",1],["grand",1.5]])put("Lights","Chandeliers",`${cap(cn)} ${vn} chandelier, ${sn}`,w,w,2.7,cc,"chx",v,0);
+for(const[cn,cc]of[["white","#f4f4f1"],["black","#1d1f23"],["gold","#c9a24b"],["copper","#b87333"],["sage","#8a9e86"],["navy","#27395a"],["red","#a8323a"]])for(const[v,n,w,h,sill,sub]of[["ceiling","dome pendant",.45,2.7,0,"Pendants"],["down","downlight",.18,2.7,0,"Ceiling"],["tube","strip light",1.2,2.7,0,"Ceiling"],["sconce","wall light",.22,.4,1.7,"Wall"],["floor","floor lamp",.45,1.6,0,"Lamps"],["floor","table lamp",.3,.55,.76,"Lamps"]])put("Lights",sub,`${cap(cn)} ${n}`,w,v==="tube"?.16:w,h,cc,"lamp",v==="floor"?undefined:v,sill||undefined);
+
+/* ---- curtains and blinds: real folds, open or closed ---- */
+const wave=(g,w,h,x,y,z,mat,folds,depth)=>{const geo=new T.PlaneGeometry(w,h,folds*8,6),p=geo.attributes.position;for(let i=0;i<p.count;i++){const u=(p.getX(i)/w+.5)*folds,fy=.5-p.getY(i)/h;p.setZ(i,Math.sin(u*6.283)*depth*(.55+.45*fy))}geo.computeVertexNormals();const m=new T.Mesh(geo,mat);m.position.set(x,y+h/2,z);return add(g,m)};
+KIT.curtain=(g,w,d,h,c,v)=>{const shut=v==="shut"||String(v).endsWith("shut"),kind=String(v||"").replace(/:?shut$/,""),mat=new T.MeshStandardMaterial({color:lin(c),roughness:.95,side:T.DoubleSide,map:tex("linen"),transparent:kind==="sheer",opacity:kind==="sheer"?.55:1});
+if(kind==="roman"||kind==="venetian"){const drop=shut?h:h*.22,n=kind==="roman"?Math.max(3,Math.round(drop/.25)):Math.max(5,Math.round(drop/.07));B(g,w,.07,.07,0,h-.07,0,M(shade(c,.7)));for(let i=0;i<n;i++)B(g,w,drop/n-(kind==="venetian"?.025:0),kind==="venetian"?.04:.02+ (i%2)*.015,0,h-.07-(i+1)*drop/n,0,kind==="roman"?mat:M(c,{r:.4}),.006);return}
+const rm=METAL("#b9975b");rod(g,[-w/2-.06,h,0],[w/2+.06,h,0],.018,rm);for(const i of[-1,1])ball(g,.035,i*(w/2+.08),h,0,rm);
+if(kind==="valance")wave(g,w+.06,.3,0,h-.3,.06,mat,Math.round(w/.16),.035);
+if(shut){for(const i of[-1,1])wave(g,w/2+.01,h-.05,i*w/4,.02,0,mat,Math.max(4,Math.round(w/.3)),.045)}else for(const i of[-1,1]){const pw=Math.max(.22,w*.17);wave(g,pw,h-.05,i*(w/2-pw/2),.02,0,mat,5,.06);B(g,pw+.04,.06,.14,i*(w/2-pw/2),h*.38,0,M("#b9975b"))}};
+{const old=KIT.curtain;for(const[v,n]of[["pleat","pleated curtains"],["sheer","sheer curtains"],["valance","curtains with valance"],["roman","roman blind"],["venetian","venetian blind"]])for(const col of["white","cream","grey","charcoal","navy","sage","wine","mustard","pink","teal","black","tan"])for(const[sn,w,h]of[["window",1.8,1.6],["full length",2.6,2.45],["wide",4,2.45]])put("Curtains",cap(n),`${cap(col)} ${sn} ${n}`,w,.16,h,PAL[col],"curtain",v,h<2?.7:0)}
+
+/* ---- kitchen: fitted units with stone tops ---- */
+KIT.kit=(g,w,d,h,c,v)=>{const[part,door,top]=v.split("|"),body=M(c,{r:.3}),stone=M("#ffffff",{map:top,r:.15}),steel=METAL("#c4c8cc"),bh=h-.04;
+B(g,w,.1,d-.1,0,0,-.04,M("#181818"));B(g,w,bh-.1,d-.03,0,.1,-.015,body,.006);const n=Math.max(1,Math.round(w/.6));
+for(let i=0;i<n;i++){const x=-w/2+w/n*(i+.5),dw=w/n-.014,z=d/2-.012;if(door==="glass"){B(g,dw,bh-.14,.016,x,.12,z,body);B(g,dw-.12,bh-.26,.006,x,.18,z+.012,GLASS())}else{B(g,dw,bh-.14,.018,x,.12,z,body);if(door==="shaker"){for(const s of[-1,1])B(g,.05,bh-.14,.008,x+s*(dw/2-.025),.12,z+.012,body);for(const y of[.12,bh-.07])B(g,dw,.05,.008,x,y,z+.012,body)}}if(door!=="handleless")B(g,.015,.18,.022,x+(i%2?-1:1)*(dw/2-.05),bh*.6,z+.024,METAL("#c9a96a"))}
+B(g,w+.04,.045,d+(part==="island"?.3:.02),0,h-.045,part==="island"?.14:0,stone,.008);
+if(part==="sink"){B(g,.56,.008,d*.62,0,h,0,steel);C(g,.016,.016,.3,0,h,-d*.36,steel);rod(g,[0,h+.3,-d*.36],[0,h+.3,-d*.1],.014,steel)}
+if(part==="hob"){B(g,.62,.012,d*.7,0,h,0,GLOSS("#08090b"));for(const i of[-1,1])for(const j of[-1,1])C(g,.09,.09,.004,i*.16,h+.012,j*d*.18,M("#44474e"));B(g,.56,bh*.5,.01,0,bh*.2,d/2+.004,GLOSS("#101216"))}
+if(part==="wall"||part==="hob")B(g,w,.55,.015,0,h,-d/2+.008,stone);
+if(part==="breakfast")for(const i of[-1,1]){C(g,.17,.17,.05,i*w*.25,.68,d/2+.35,WOODm("#6b4a33"));C(g,.02,.02,.68,i*w*.25,0,d/2+.35,METAL("#222"))}};
+for(const[pk,pn,w,d]of[["plain","counter",1.8,.6],["sink","sink unit",1.2,.6],["hob","hob and oven",1.2,.6],["wall","counter with splashback",2.4,.6],["island","island",2.4,1],["breakfast","breakfast bar",2.2,.7]])for(const door of["flat","shaker","handleless","glass"])for(const[cn,top]of[["white","granite"],["navy","granitewhite"],["sage","granitebrown"],["charcoal","quartz"],["cream","granite"],["black","quartz"],["walnut","granitewhite"]])put("Kitchen",cap(pn),`${cap(cn)} ${door} ${pn}, ${top==="granite"?"black granite":top==="granitewhite"?"white granite":top==="granitebrown"?"brown granite":"quartz"}`,w,d,.92,PAL[cn],"kit",`${pk}|${door}|${top}`);
+for(const cn of["white","navy","sage","charcoal","cream","black","walnut"])for(const[n,w,h,sill]of[["wall cupboard",1.2,.7,1.5],["tall pantry",.9,2.3,0],["glass display",1.2,.8,1.45]])put("Kitchen","Cupboards",`${cap(cn)} ${n}`,w,n==="tall pantry"?.6:.35,h,PAL[cn],n==="wall cupboard"?"upper":"cabinet",0,sill);
+for(const cn of["silver","black","white","red","cream"])for(const[n,w,d,h,kit,v,sill]of[["fridge",.7,.7,1.8,"fridge"],["double door fridge",.95,.75,1.85,"fridge","double"],["stove",.75,.65,.9,"stove"],["range cooker",1.2,.65,.92,"stove"],["dishwasher",.6,.6,.85,"box","metal"],["microwave",.5,.38,.3,"box","metal",.9],["extractor hood",.9,.45,.35,"box","metal",1.65]])put("Kitchen","Appliances",`${cap(cn)} ${n}`,w,d,h,PAL[cn],kit,v,sill);
+
+/* ---- bathroom ---- */
+KIT.wc=(g,w,d,h,c,v)=>{const p=GLOSS(c),z=d*.12,o=(rt,rb,hh,y,m,sz=1.35)=>{const q=C(g,rt,rb,hh,0,y,z,m,36);q.scale.z=sz;return q};
+if(v==="wall"){o(w*.4,w*.3,.2,.22,p);B(g,w*1.15,1.05,.14,0,0,-d/2+.07,M("#d9d5cc"));B(g,.16,.11,.01,0,.85,-d/2+.145,METAL("#ddd"))}else{o(w*.28,w*.34,.24,0,p);o(w*.42,w*.28,.18,.22,p);B(g,w,v==="high"?.3:h*.45,d*.24,0,v==="high"?1.7:.42,-d/2+d*.12,p,.035);if(v==="high")rod(g,[0,.42,-d/2+.1],[0,1.7,-d/2+.1],.02,METAL("#c9a24b"));else B(g,.07,.02,.04,0,.42+h*.45,-d/2+d*.12,METAL("#ddd"))}
+o(w*.44,w*.44,.035,.4,p);o(w*.31,w*.31,.004,.436,GLOSS("#b9d3dd"))};
+KIT.tub=(g,w,d,h,c,v)=>{const p=GLOSS(c),water=M("#7fc4da",{r:.04,op:.65});if(v==="oval"||v==="claw"||v==="round"){const lift_=v==="claw"?.14:0,o=new T.Mesh(new T.CylinderGeometry(.5,.42,h-lift_,48,1,true),p.clone());o.material.side=T.DoubleSide;o.scale.set(w,1,d);o.position.y=lift_+(h-lift_)/2;add(g,o);const b=C(g,.42,.42,.04,0,lift_,0,p,48);b.scale.set(w,1,d);const t=new T.Mesh(new T.TorusGeometry(.5,.035,10,56),p);t.rotation.x=Math.PI/2;t.scale.set(w,d,1);t.position.y=h;add(g,t);const q=C(g,.47,.47,.004,0,h*.75,0,water,48);q.scale.set(w,1,d);if(v==="claw")for(const i of[-1,1])for(const j of[-1,1])ball(g,.07,i*w*.3,.07,j*d*.3,METAL("#c9a24b"))}
+else{B(g,w,.1,d,0,0,0,p);for(const i of[-1,1]){B(g,w,h-.1,.12,0,.1,i*(d/2-.06),p,.04);B(g,.14,h-.1,d-.2,i*(w/2-.07),.1,0,p,.04)}B(g,w-.26,.004,d-.22,0,h*.75,0,water)}
+const m=METAL("#d6d9dc");C(g,.018,.018,.25,-w/2+.08,h,0,m);rod(g,[-w/2+.08,h+.25,0],[-w/2+.26,h+.22,0],.016,m)};
+KIT.shw=(g,w,d,h,c,v)=>{const m=METAL(c),wall=M("#ffffff",{map:v==="stone"?"marble":"subway",r:.2});B(g,w,.05,d,0,0,0,M("#ffffff",{map:"mosaic",r:.3}));B(g,w,h,.04,0,0,-d/2+.02,wall);B(g,.04,h,d,-w/2+.02,0,0,wall);
+if(v!=="walk"){B(g,.012,h-.1,d,w/2-.006,.05,0,GLASS());B(g,w,h-.1,.012,0,.05,d/2-.006,GLASS())}else B(g,.012,h-.1,d*.6,w/2-.006,.05,-d*.2,GLASS());
+for(const[x,z]of[[w/2,d/2],[-w/2,d/2],[w/2,-d/2]])B(g,.025,h,.025,x*.98,0,z*.98,m);rod(g,[-w/2+.06,.9,-d/2+.1],[-w/2+.06,h*.92,-d/2+.1],.013,m);rod(g,[-w/2+.06,h*.92,-d/2+.1],[-w/2+.28,h*.92,-d/2+.28],.013,m);C(g,.13,.13,.018,-w/2+.28,h*.9,-d/2+.28,m);ball(g,.04,-w/2+.08,1.1,-d/2+.12,m)};
+for(const[cn,cc]of[["white","#f7f7f5"],["black","#232529"],["cream","#eadfc9"],["sage","#a9bda5"],["pink","#e8b4bd"],["sky","#a9d0e6"],["grey","#9ba1a8"]]){for(const[v,n]of[["close","close coupled"],["wall","wall hung"],["high","old style high tank"]])put("Bathroom","Toilets",`${cap(cn)} ${n} toilet`,.42,.7,.8,cc,"wc",v);
+for(const[v,n,w,d,h]of[["built","built in",1.7,.75,.55],["built","large built in",1.9,.95,.58],["oval","freestanding",1.75,.8,.6],["claw","claw foot",1.7,.75,.68],["round","round",1.5,1.5,.6]])put("Bathroom","Baths",`${cap(cn)} ${n} bath`,w,d,h,cc,"tub",v);
+for(const[n,w]of[["single vanity",.8],["double vanity",1.5]])put("Bathroom","Vanities",`${cap(cn)} ${n}`,w,.5,.85,cc,"basin")}
+for(const[cn,cc]of[["chrome","#d6d9dc"],["black","#1d1f23"],["gold","#c9a24b"]])for(const[v,n,w,d]of[["glass","corner shower",.9,.9],["glass","large shower",1.4,.9],["stone","marble shower",1.2,1.2],["walk","walk in shower",1.7,1]])put("Bathroom","Showers",`${cap(cn)} ${n}`,w,d,2.2,cc,"shw",v);
+
+/* ---- rugs, art and decor ---- */
+KIT.rg=(g,w,d,h,c,v)=>{const m=FAB(c),a=FAB(shade(c,1.35)),b=FAB(shade(c,.6));if(v==="round"||v==="roundring"){const o=C(g,.5,.5,.012,0,.05,0,m,56);o.scale.set(w,1,d);if(v==="roundring")for(const[k,mm]of[[.75,a],[.45,b],[.2,a]]){const q=C(g,.5,.5,.012+(1-k)*.004,0,.05,0,mm,56);q.scale.set(w*k,1,d*k)}return}B(g,w,.012,d,0,.05,0,m);
+if(v==="border"){B(g,w-.2,.002,d-.2,0,.062,0,b);B(g,w-.34,.002,d-.34,0,.064,0,a)}if(v==="stripe")for(let i=0;i<7;i+=2)B(g,w/7,.002,d,-w/2+w/7*(i+1),.062,0,a);if(v==="check")for(let i=0;i<6;i++)for(let j=0;j<4;j++)if((i+j)%2)B(g,w/6,.002,d/4,-w/2+w/6*(i+.5),.062,-d/2+d/4*(j+.5),a);if(v==="diamond"){const q=B(g,d*.55,.002,d*.55,0,.062,0,a);q.rotation.y=Math.PI/4;const r=B(g,d*.3,.003,d*.3,0,.062,0,b);r.rotation.y=Math.PI/4}};
+for(const[v,n]of[["border","bordered"],["stripe","striped"],["check","checked"],["diamond","diamond"],["round","round"],["roundring","ringed round"]])for(const col of["cream","grey","navy","sage","wine","mustard","teal","black","tan","pink","red","blue"])put("Decor","Rugs",`${cap(col)} ${n} rug`,v.startsWith("round")?2:2.4,v.startsWith("round")?2:1.7,.02,PAL[col],"rg",v);
+for(const col of["navy","green","wine","mustard","teal","black","orange","purple"])for(const[n,w,h]of[["portrait art",.6,.85],["wide art",1.4,.7],["gallery art",1,1]])put("Decor","Wall art",`${cap(col)} ${n}`,w,.04,h,PAL[col],"panel","art",1.2);
+KIT.pot=(g,w,d,h,c,v)=>{const pm=GLOSS(c),ph=Math.min(.45,h*.3);if(v==="vase"){C(g,w*.2,w*.35,h*.5,0,0,0,pm);C(g,w*.14,w*.2,h*.14,0,h*.5,0,pm);for(let i=0;i<9;i++){const a=i*2.4;rod(g,[0,h*.5,0],[Math.cos(a)*w*.4,h*.85+(i%3)*h*.05,Math.sin(a)*w*.4],.004,M("#4a6b38"));ball(g,w*.09,Math.cos(a)*w*.4,h*.85+(i%3)*h*.05,Math.sin(a)*w*.4,M(["#e0508a","#f2d34a","#fff","#c0262c"][i%4]))}return}
+C(g,w*.34,w*.24,ph,0,0,0,pm);C(g,w*.3,w*.3,.02,0,ph-.03,0,M("#33261c"));seed=5;
+if(v==="cactus"){C(g,w*.1,w*.1,h-ph,0,ph,0,M("#4d7a45"));for(const i of[-1,1]){rod(g,[0,h*.6,0],[i*w*.3,h*.6,0],w*.06,M("#4d7a45"));rod(g,[i*w*.3,h*.6,0],[i*w*.3,h*.82,0],w*.06,M("#4d7a45"))}}
+else if(v==="snake")for(let i=0;i<14;i++){const a=i*2.4,r=(i%4)*w*.06;const l=B(g,.05,(h-ph)*(.55+rnd()*.45),.012,Math.cos(a)*r,ph,Math.sin(a)*r,M(i%3?"#3f6b30":"#9aae55"),.005);l.rotation.y=a}
+else if(v==="palm")for(let i=0;i<9;i++){const a=i*.7,l=ball(g,w*.45,Math.cos(a)*w*.3,h*.85-(i%3)*.08,Math.sin(a)*w*.3,FAB("#3f7a3a"),.08);l.scale.z=.3;l.rotation.y=-a;rod(g,[0,ph,0],[Math.cos(a)*w*.2,h*.85,Math.sin(a)*w*.2],.008,M("#5a6b3a"))}
+else for(let i=0;i<60;i++){const a=rnd()*6.28,r=rnd()*w*.4;ball(g,w*.11,Math.cos(a)*r,ph+rnd()*(h-ph-.05),Math.sin(a)*r,FAB(shade("#4d7a45",.7+rnd()*.6)),.45)}};
+for(const[cn,cc]of[["white","#f1f0ec"],["black","#222327"],["terracotta","#b5694a"],["gold","#c9a24b"],["grey","#8d9298"],["blue","#2f6fb5"]])for(const[v,n,w,h]of[["leafy","leafy plant",.55,1.1],["cactus","cactus",.45,1.2],["snake","snake plant",.45,.9],["palm","indoor palm",.9,1.8],["vase","flower vase",.3,.6]])put("Decor","Plants",`${cap(n)}, ${cn} pot`,w,w,h,cc,"pot",v,v==="vase"?.76:undefined);
+
+/* ---- walls, fences and gates ---- */
+KIT.fnc=(g,w,d,h,c,v)=>{const[style,gate,open]=v.split("|"),panel=(gr,pw)=>{const m=METAL(c),wm=WOODm(c);
+if(style==="spear"||style==="scroll"){for(let i=0;i<=pw/.13;i++){const x=-pw/2+i*.13;B(gr,.022,h-.12,.022,x,.02,0,m);const t=new T.Mesh(new T.ConeGeometry(.03,.1,8),m);t.position.set(x,h-.05,0);add(gr,t)}for(const y of[.15,h-.25])B(gr,pw,.045,.035,0,y,0,m);if(style==="scroll")for(let i=0;i<pw/.4-.5;i++){const t=new T.Mesh(new T.TorusGeometry(.13,.012,8,24),m);t.position.set(-pw/2+.26+i*.4,h*.5,0);add(gr,t)}}
+else if(style==="palisade"){for(let i=0;i<=pw/.15;i++){const x=-pw/2+i*.15;B(gr,.065,h-.08,.02,x,.02,.02,m);const t=new T.Mesh(new T.ConeGeometry(.045,.1,4),m);t.position.set(x,h-.02,.02);add(gr,t)}for(const y of[.3,h-.35])B(gr,pw,.06,.04,0,y,-.01,m)}
+else if(style==="picket"){for(let i=0;i<=pw/.14;i++)B(gr,.09,h-.05,.025,-pw/2+i*.14,.04,.02,wm,.008);for(const y of[.25,h-.3])B(gr,pw,.08,.035,0,y,-.01,wm)}
+else if(style==="slats"){for(let y=.08;y<h;y+=.14)B(gr,pw,.11,.025,0,y,0,wm);for(const i of[-1,1])B(gr,.07,h,.05,i*(pw/2-.035),0,-.02,METAL("#222"))}
+else if(style==="mesh"){for(let i=0;i<=pw/.1;i++)B(gr,.005,h,.005,-pw/2+i*.1,0,0,m);for(let y=0;y<=h;y+=.15)B(gr,pw,.005,.005,0,y,0,m);for(const i of[-1,1])C(gr,.03,.03,h+.05,i*pw/2,0,0,m)}
+else if(style==="sheet"){B(gr,pw,h,.03,0,0,0,M(c,{r:.4,m:.6}));for(let i=0;i<=pw/.2;i++)B(gr,.05,h,.045,-pw/2+i*.2,0,0,METAL(shade(c,.85)))}
+else if(style==="glass"){B(gr,pw-.06,h-.12,.015,0,.06,0,GLASS());for(const i of[-1,1])B(gr,.05,h,.05,i*(pw/2-.025),0,0,METAL("#c9ccd0"))}
+else{const map={brick:"brick",stone:"stone",plaster:"plaster",white:"whitebrick",precast:"concrete",cobble:"cobble",hedge:"greenwall"}[style];B(gr,pw,h-.08,d,0,0,0,M(style==="plaster"?c:"#ffffff",{map,r:.9}));B(gr,pw,.08,d+.07,0,h-.08,0,M(style==="hedge"?"#4a7038":"#d9d5cc"))}};
+if(gate==="gate"){for(const i of[-1,1]){const leaf=new T.Group();leaf.position.x=i*w/2;const inner=new T.Group();inner.position.x=-i*w/4;const solid=/brick|stone|plaster|white|precast|cobble|hedge/.test(style);if(solid){const s=style;B(inner,w/2-.03,h,.06,0,0,0,WOODm("#5e3f2a"));for(let k=1;k<5;k++)B(inner,.02,h-.1,.075,-w/4+k*w/10,.05,0,METAL("#222"))}else panel(inner,w/2-.03);leaf.add(inner);if(open)leaf.rotation.y=i*1.45;g.add(leaf);B(g,.22,h+.2,.22,i*(w/2+.11),0,0,M("#ffffff",{map:solid?(style==="plaster"?"plaster":"brick"):"plaster"}));ball(g,.11,i*(w/2+.11),h+.3,0,M("#ffe2a8",{e:"#c99a50"}))}}else panel(g,w)};
+for(const[s,n,h,d]of[["spear","spear iron",1.8,.08],["scroll","scroll iron",1.8,.08],["palisade","palisade",2,.08],["picket","picket",1.1,.08],["slats","slat",1.8,.08],["mesh","mesh",1.8,.06],["sheet","iron sheet",2,.08],["glass","glass",1.2,.08],["brick","face brick",1.8,.23],["stone","stone",1.6,.3],["plaster","plastered",2,.23],["white","white brick",1.8,.23],["precast","precast",2,.15],["cobble","cobble",1.2,.35],["hedge","hedge",1.5,.5]])for(const[cn,cc]of[["black","#1f2023"],["white","#eeece6"],["bronze","#6b4f3a"],["green","#2f4d3a"],["grey","#8d9298"],["red","#7d2f2a"]]){const solid=/brick|stone|white|precast|cobble|hedge/.test(s);if(solid&&s!=="white"&&cn!=="black")continue;if(s==="white"&&cn!=="white")continue;const name=solid?`${cap(n)} wall`:`${cap(cn)} ${n} ${s==="plaster"?"wall":"fence"}`;put("Walls & gates",s==="plaster"||solid?"Walls":"Fences",name,3,d,h,cc,"fnc",s);if(s!=="hedge")put("Walls & gates","Gates",name.replace(/ (wall|fence)$/,"")+" driveway gate",3.6,.25,h,cc,"fnc",s+"|gate");if(s!=="hedge")put("Walls & gates","Gates",name.replace(/ (wall|fence)$/,"")+" walk gate",1.3,.25,h,cc,"fnc",s+"|gate")}
+
+/* ---- pools and water ---- */
+KIT.pl=(g,w,d,h,c,v)=>{const[shape,rim]=v.split("|"),water=new T.MeshStandardMaterial({color:lin(c),roughness:.06,metalness:.2,transparent:true,opacity:.88}),rm=M("#ffffff",{map:rim,r:.6});if(envMap){water.envMap=envMap;water.envMapIntensity=.6}
+const blob=(x,z,sw,sd)=>{const r=C(g,.5,.5,.14,x,0,z,rm,56);r.scale.set(sw+.5,1,sd+.5);const q=C(g,.5,.5,.012,x,.14,z,water,56);q.scale.set(sw,1,sd);q.userData.water=1};
+const rect=(x,z,sw,sd)=>{for(const i of[-1,1]){B(g,sw+.5,.16,.25,x,0,z+i*(sd/2+.125),rm,.015);B(g,.25,.16,sd,x+i*(sw/2+.125),0,z,rm,.015)}B(g,sw,.012,sd,x,.1,z,water).userData.water=1;B(g,sw,.004,sd,x,.02,z,M("#ffffff",{map:"mosaic"}))};
+if(shape==="round")blob(0,0,w-.5,d-.5);else if(shape==="kidney"){blob(-w*.17,0,w*.6,d-.5);blob(w*.2,d*.08,w*.5,d*.65)}else if(shape==="L"){rect(0,-d*.2,w-.5,d*.55-.5);rect(-w*.25,d*.28,w*.5-.5,d*.42)}else if(shape==="raised"){for(const i of[-1,1]){B(g,w,.9,.2,0,0,i*(d/2-.1),rm);B(g,.2,.9,d-.4,i*(w/2-.1),0,0,rm)}B(g,w-.4,.012,d-.4,0,.8,0,water).userData.water=1}else{rect(0,0,w-.5,d-.5);for(const i of[-1,1])rod(g,[w/2-.5,.1,i*.2],[w/2-.5,.85,i*.2],.02,METAL("#d6d9dc"));for(let k=0;k<3;k++)B(g,.6,.08,.4,-w/2+.6,.06-k*.02,d/2-.5-k*.3,M("#dfe9ee"))}};
+for(const[s,n,w,d]of[["rect","rectangle pool",6,3.5],["rect","lap pool",10,2.6],["rect","plunge pool",3,2.5],["round","round pool",4,4],["kidney","kidney pool",6,3.6],["L","L shaped pool",6,5],["raised","raised pool",4,2.6],["round","jacuzzi",2.2,2.2],["kidney","garden pond",2.6,1.8]])for(const[cn,cc]of[["blue","#2f9fc5"],["turquoise","#38c2b4"],["deep blue","#1f5f9a"],["green","#4a8a6a"]])for(const[rn,rm]of[["stone","stone"],["wood deck","wood"],["tile","tile"]]){if(/pond|jacuzzi/.test(n)&&cn!=="blue"&&cn!=="green")continue;put("Pools",/pond|jacuzzi/.test(n)?"Spa and pond":"Pools",`${cap(cn)} ${n}, ${rn} edge`,w,d,.16,cc,"pl",s+"|"+rm)}
+
+/* ---- trees and garden ---- */
+KIT.trx=(g,w,d,h,c,v)=>{const bark=M("#4a3423",{r:1}),leaf=()=>FAB(shade(c,.75+rnd()*.5));seed=w*100|0;
+if(v==="conifer"){C(g,w*.05,w*.08,h*.2,0,0,0,bark);for(let i=0;i<5;i++){const m=new T.Mesh(new T.ConeGeometry(w*.5*(1-i*.15),h*.28,14),leaf());m.position.y=h*(.3+i*.15);add(g,m)}return}
+if(v==="willow"){C(g,w*.05,w*.09,h*.6,0,0,0,bark);ball(g,w*.3,0,h*.75,0,leaf(),.7);for(let i=0;i<60;i++){const a=rnd()*6.28,r=w*(.2+rnd()*.3);rod(g,[Math.cos(a)*r*.7,h*.82,Math.sin(a)*r*.7],[Math.cos(a)*r,h*(.25+rnd()*.3),Math.sin(a)*r],.012,leaf())}return}
+if(v==="thorn"){rod(g,[0,0,0],[w*.06,h*.6,0],w*.05,bark);for(let i=0;i<6;i++){const a=i*1.05;rod(g,[w*.04,h*.45,0],[Math.cos(a)*w*.3,h*.78,Math.sin(a)*w*.3],w*.015,bark)}for(let i=0;i<40;i++){const a=rnd()*6.28,r=Math.sqrt(rnd())*w*.45;ball(g,w*.11,Math.cos(a)*r,h*.82+rnd()*h*.1,Math.sin(a)*r,leaf(),.35)}return}
+C(g,w*.05,w*.09,h*.55,0,0,0,bark);for(let i=0;i<5;i++){const a=i*1.3;rod(g,[0,h*.4,0],[Math.cos(a)*w*.22,h*.65,Math.sin(a)*w*.22],w*.02,bark)}
+for(let i=0;i<90;i++){const a=rnd()*6.28,b=Math.acos(1-2*rnd()),r=w*.36*(.5+rnd()*.5);ball(g,w*(.07+rnd()*.05),Math.sin(b)*Math.cos(a)*r,h*.72+Math.cos(b)*h*.22*(.5+rnd()*.5),Math.sin(b)*Math.sin(a)*r,leaf(),.8)}
+if(v==="blossom"||v==="fruit")for(let i=0;i<50;i++){const a=rnd()*6.28,r=w*.4*Math.sqrt(rnd());ball(g,v==="fruit"?w*.025:w*.035,Math.cos(a)*r,h*(.62+rnd()*.3),Math.sin(a)*r,M(v==="fruit"?["#e08a00","#c0262c","#e3bc3a"][w*10%3|0]:i%2?"#f4b6c8":"#fbe6ee"))}};
+for(const[n,v,c,w,h]of[["Oak","round","#4b7a38",4,5.5],["Maple","round","#b0502a",3.5,5],["Autumn gold","round","#c9952a",3.5,5],["Jacaranda","round","#8a6fc0",4.5,6],["Cherry blossom","blossom","#7a9a50",3,3.8],["Frangipani","blossom","#4d8240",2.4,3],["Orange","fruit","#35663c",2.4,3],["Apple","fruit","#4d7a45",2.8,3.4],["Lemon","fruit","#5d8a40",2,2.6],["Pine","conifer","#2f5b3c",2.4,6],["Cypress","conifer","#355e3b",1,4],["Fir","conifer","#24503a",3,5],["Willow","willow","#7ba04f",4.5,5],["Thorn tree","thorn","#5f7a3a",5,4.5],["Marula","thorn","#4f7a35",6,5.5],["Baobab style","thorn","#6a8040",5,6]])for(const[sn,k]of[["young",.55],["grown",1],["giant",1.45]])put("Garden","Trees",`${n} tree, ${sn}`,+(w*k).toFixed(1),+(w*k).toFixed(1),+(h*k).toFixed(1),c,"trx",v);
+for(const[cn,cc]of[["red","#c0262c"],["pink","#e0508a"],["yellow","#f2d34a"],["white","#f4f4f1"],["purple","#7a5ab8"],["orange","#e0802a"],["blue","#4a7ac8"]])for(const[n,w,d,h]of[["flower bed",2,.7,.5],["long flower border",4,.5,.45],["round flower bed",1.4,1.4,.5]])put("Garden","Flowers",`${cap(cn)} ${n}`,w,d,h,cc,"flowers");
+for(const[n,c]of[["Green","#52793c"],["Dark","#35663c"],["Lime","#8aa83c"],["Red leaf","#8a3a30"],["Silver","#8aa08a"]])for(const[sn,w]of[["small",.6],["medium",1],["large",1.6]])put("Garden","Shrubs",`${n} shrub, ${sn}`,w,w,w,c,"plant");
+for(const[n,v,w,d,h]of[["gazebo","gazebo",3,3,2.8],["pergola","pergola",4,3,2.6],["fountain","fountain",1.8,1.8,1.4],["garden bench","bench",1.6,.6,.9],["fire pit","fire",1.2,1.2,.45],["swing set","swing",2.6,1.6,2.2],["trampoline","tramp",2.8,2.8,.9],["slide","slide",.8,2.6,1.6],["mail box","post",.4,.3,1.1]])for(const[cn,cc]of[["white","#eeece6"],["wood","#8d6038"],["black","#232529"]])put("Garden",/swing|trampoline|slide/.test(n)?"Play":"Features",`${cap(cn)} ${n}`,w,d,h,cc,"yard",v);
+KIT.yard=(g,w,d,h,c,v)=>{const m=WOODm(c);const posts=(hh,r=.05)=>{for(const i of[-1,1])for(const j of[-1,1])C(g,r,r,hh,i*(w/2-.1),0,j*(d/2-.1),m,10)};
+if(v==="gazebo"){posts(h-.6,.07);const t=new T.Mesh(new T.ConeGeometry(w*.75,.7,4),M(shade(c,.6)));t.position.y=h-.25;t.rotation.y=Math.PI/4;add(g,t);B(g,w,.08,d,0,0,0,m)}else if(v==="pergola"){posts(h,.07);for(let i=0;i<=8;i++)B(g,.07,.12,d+.3,-w/2+i*w/8,h,0,m)}else if(v==="fountain"){C(g,w/2,w*.45,.35,0,0,0,M("#cfcac0"));C(g,w*.42,w*.42,.01,0,.34,0,M("#6fb8d8",{r:.05,op:.8}));C(g,.08,.12,h-.5,0,.3,0,M("#cfcac0"));C(g,w*.22,w*.14,.1,0,h-.3,0,M("#cfcac0"));ball(g,.1,0,h-.1,0,GLASS(),1.8)}else if(v==="bench"){for(let i=0;i<4;i++)B(g,w,.04,.1,0,.42,-d*.3+i*.13,m);for(let i=0;i<3;i++)B(g,w,.09,.03,0,.55+i*.12,-d/2+.05,m);for(const i of[-1,1])B(g,.07,.42,d*.8,i*(w/2-.1),0,0,METAL("#222"))}else if(v==="fire"){C(g,w/2,w/2,h*.7,0,0,0,M("#ffffff",{map:"stone"}));C(g,w*.34,w*.34,.02,0,h*.7,0,M("#14100e"));for(let i=0;i<7;i++){const t=new T.Mesh(new T.ConeGeometry(.08,.32+(i%3)*.1,8),M("#ff8a20",{e:"#ff6a00"}));t.position.set(Math.cos(i*2.4)*w*.18,h*.7+.18,Math.sin(i*2.4)*w*.18);add(g,t)}}else if(v==="swing"){for(const i of[-1,1])for(const j of[-1,1])rod(g,[i*(w/2),0,j*d/2],[i*(w/2-.1),h,0],.04,m);rod(g,[-w/2+.1,h,0],[w/2-.1,h,0],.05,m);for(const x of[-w/5,w/5]){for(const i of[-1,1])rod(g,[x+i*.2,h,0],[x+i*.2,.5,0],.01,METAL("#999"));B(g,.45,.04,.2,x,.48,0,M("#c0262c"))}}else if(v==="tramp"){C(g,w/2,w/2,.07,0,h-.07,0,M("#1f4a8a"),40);C(g,w*.42,w*.42,.012,0,h,0,M("#141414"),40);for(let i=0;i<6;i++)C(g,.03,.03,h,Math.cos(i)*w*.42,0,Math.sin(i*1)*w*.42,METAL("#999"))}else if(v==="slide"){for(const i of[-1,1]){rod(g,[i*w*.4,0,-d/2],[i*w*.4,h,-d*.25],.03,m);rod(g,[i*w*.42,h,-d*.25],[i*w*.42,.25,d/2],.04,METAL("#c0262c"))}for(let k=1;k<6;k++)rod(g,[-w*.4,k*h/6,-d/2+k*d*.04],[w*.4,k*h/6,-d/2+k*d*.04],.02,m);const s=B(g,w*.8,.03,Math.hypot(h-.25,d*.75),0,0,0,METAL("#c9ccd0"));s.position.set(0,(h+.25)/2,d*.125);s.rotation.x=Math.atan2(h-.25,d*.75)}else{C(g,.04,.04,h-.3,0,0,0,m);B(g,w,.3,d,0,h-.3,0,M(c),.08)}};
+
+/* ---- cars ---- */
+KIT.carx=(g,w,d,h,c,v)=>{const paint=new T.MeshStandardMaterial({color:lin(c),roughness:.2,metalness:.55}),glass=M("#1a2733",{r:.05,m:.8}),tyre=M("#111214",{r:.9}),rim=METAL("#c9ccd0");if(envMap){paint.envMap=envMap;paint.envMapIntensity=.8}
+const prof={sedan:[[-.5,.3],[-.5,.6],[-.3,.66],[-.16,1],[.14,1],[.3,.66],[.48,.58],[.5,.3]],hatch:[[-.5,.3],[-.49,.9],[-.38,1],[.08,1],[.27,.65],[.48,.55],[.5,.3]],suv:[[-.5,.28],[-.49,.98],[-.4,1],[.12,1],[.25,.68],[.48,.6],[.5,.28]],sports:[[-.5,.3],[-.49,.7],[-.3,.74],[-.08,1],[.1,.98],[.3,.6],[.5,.46],[.5,.28]],bakkie:[[-.5,.32],[-.5,.64],[-.1,.64],[-.08,1],[.2,1],[.32,.66],[.49,.6],[.5,.3]],van:[[-.5,.25],[-.5,1],[.28,1],[.42,.72],[.5,.55],[.5,.25]],classic:[[-.5,.3],[-.46,.62],[-.26,.66],[-.18,1],[.1,1],[.18,.68],[.42,.66],[.5,.45],[.5,.3]]}[v];
+const s=new T.Shape();prof.forEach(([z,y],i)=>s[i?"lineTo":"moveTo"](z*d,y*h));const geo=new T.ExtrudeGeometry(s,{depth:w-.16,bevelEnabled:true,bevelSize:.05,bevelThickness:.08,bevelSegments:3});geo.translate(0,0,-(w-.16)/2);geo.rotateY(-Math.PI/2);const body=new T.Mesh(geo,paint);add(g,body);
+const top=prof.filter(p=>p[1]>.9).map(p=>p[0]),a=Math.min(...top)*d,b=Math.max(...top)*d;B(g,w+.012,h*.25,(b-a)*.92,0,h*.67,(a+b)/2,glass,.03);B(g,w*.84,h*.24,.03,0,h*.69,b+d*.055,glass).rotation.x=-.75;
+for(const i of[-1,1])for(const z of[-.32,.33]){const t=C(g,h*.23,h*.23,.24,0,0,0,tyre,28);t.rotation.z=Math.PI/2;t.position.set(i*(w/2-.08),h*.23,z*d);const r=C(g,h*.13,h*.13,.25,0,0,0,rim,16);r.rotation.z=Math.PI/2;r.position.set(i*(w/2-.07),h*.23,z*d)}
+for(const i of[-1,1]){B(g,w*.2,h*.07,.04,i*w*.3,h*.45,d/2+.04,M("#fff6d8",{e:"#d8cfa0"}));B(g,w*.2,h*.07,.04,i*w*.3,h*.5,-d/2-.04,M("#c0262c",{e:"#60080c"}));B(g,.16,.09,.12,i*(w/2+.06),h*.66,d*.14,paint,.03)}B(g,w*.45,h*.1,.03,0,h*.3,d/2+.05,GLOSS("#08090b"));if(v==="sports")B(g,w*.9,.04,.25,0,h*.8,-d*.46,paint)};
+for(const[v,n,w,d,h]of[["sedan","sedan",1.85,4.6,1.45],["hatch","hatchback",1.8,4.1,1.48],["suv","SUV",2,4.8,1.8],["sports","sports car",1.95,4.4,1.22],["bakkie","double cab bakkie",1.95,5.3,1.82],["van","van",2,5,2.05],["classic","classic car",1.8,4.7,1.45]])for(const col of["white","black","silver","red","blue","navy","green","yellow","orange","charcoal","gold","purple"])put("Cars & garage","Cars",`${cap(col)} ${n}`,w,d,h,PAL[col],"carx",v);
+KIT.gar=(g,w,d,h,c,v)=>{const m=METAL(c),post=()=>{for(const i of[-1,1])for(const j of[-1,1])B(g,.12,h-.15,.12,i*(w/2-.1),0,j*(d/2-.1),m)};
+if(v==="flat"){post();B(g,w,.12,d,0,h-.15,0,m)}else if(v==="pitch"){post();for(const i of[-1,1]){const r=B(g,w/2+.15,.06,d+.3,i*w/4,h-.05,0,M("#ffffff",{map:"ironchar"}));r.rotation.z=-i*.3}}else if(v==="shade"){post();const s=B(g,w,.02,d,0,h,0,M(c,{op:.75}));s.rotation.x=.08}else{const wall=M("#ffffff",{map:v==="brick"?"brick":"plaster"});B(g,w,h-.15,.2,0,0,-d/2+.1,wall);for(const i of[-1,1])B(g,.2,h-.15,d,i*(w/2-.1),0,0,wall);B(g,w+.3,.15,d+.3,0,h-.15,0,M(c));const dh=h-.45;B(g,w-.5,.35,.2,0,dh,d/2-.1,wall);for(let k=0;k<6;k++)B(g,w-.45,dh/6-.015,.05,0,k*dh/6,d/2-.14,m)}};
+for(const[v,n]of[["flat","flat carport"],["pitch","pitched carport"],["shade","shade net carport"],["plaster","plastered garage"],["brick","face brick garage"]])for(const[cn,cc]of[["white","#e8e8e6"],["black","#232529"],["grey","#8d9298"],["green","#3f5e4a"],["tan","#b08960"]])for(const[sn,w]of[["single",3.4],["double",6.2],["triple",9.2]])put("Cars & garage","Garages",`${cap(cn)} ${sn} ${n}`,w,5.8,2.7,cc,"gar",v);
+
+/* ---- animals ---- */
+KIT.animal=(g,w,d,h,c,v)=>{const f=FAB(c),dk=FAB(shade(c,.55)),bird=/chicken|duck|bird|peacock/.test(v),a=new T.Group();a.userData.animal=v;g.add(a);
+if(bird){ball(a,d*.32,0,h*.45,0,f,.8);ball(a,d*.17,0,h*.78,d*.27,v==="peacock"?M("#1f5f9a"):f);const k=new T.Mesh(new T.ConeGeometry(d*.06,d*.16,8),M("#e08a00"));k.rotation.x=Math.PI/2;k.position.set(0,h*.77,d*.47);add(a,k);for(const i of[-1,1])C(a,.012,.012,h*.25,i*w*.15,0,0,M("#e08a00"),6);if(v==="peacock")for(let i=-4;i<=4;i++){const q=ball(a,.09,i*.09,h*.85-Math.abs(i)*.04,-d*.35,M(i%2?"#1f7a58":"#2f6fb5"),2.6);q.rotation.z=-i*.18}else ball(a,d*.14,0,h*.55,-d*.33,dk)}
+else{const body=ball(a,.5,0,h*.55,0,f);body.scale.set(w*.95,h*.42,d*.72);ball(a,h*(v==="cat"?.2:.17),0,h*.82,d*.38,f);ball(a,h*.09,0,h*.76,d*.5,v==="cow"?M("#d8a59a"):dk);for(const i of[-1,1]){const e=new T.Mesh(new T.ConeGeometry(h*.06,h*(v==="rabbit"?.35:.14),8),dk);e.position.set(i*h*.11,h*(v==="rabbit"?1.08:.98),d*.36);add(a,e);for(const z of[-.25,.25])C(a,w*.09,w*.07,h*.42,i*w*.27,0,z*d,dk,8);ball(a,h*.022,i*h*.07,h*.86,d*.53,M("#111"))}
+rod(a,[0,h*.65,-d*.34],[0,h*(v==="cat"?1.05:.75),-d*.52],w*.05,dk);if(v==="horse")for(let i=0;i<6;i++)ball(a,h*.06,0,h*(.95-i*.05),d*(.3-i*.05),dk);if(v==="cow")for(let i=0;i<5;i++)ball(a,w*.16,(i%2?-1:1)*w*.36,h*(.5+i*.04),d*(-.2+i*.1),FAB("#222"),.8)}};
+for(const[v,w,d,h,cols]of[["dog",.35,.9,.65,{Brown:"#8a5a34",Black:"#222327",White:"#e9e6df",Golden:"#c99a50"}],["cat",.2,.5,.35,{Ginger:"#c8682c",Black:"#222327",Grey:"#8d9298",White:"#f1f0ec"}],["cow",.8,2.2,1.5,{White:"#eeece6",Brown:"#7a5236",Black:"#26272b"}],["goat",.4,1.1,.9,{White:"#e9e6df",Brown:"#8a5a34"}],["sheep",.55,1.1,.85,{Wool:"#e8e2d0"}],["horse",.6,2.2,1.7,{Bay:"#6b3f25",Black:"#222327",White:"#e9e6df"}],["rabbit",.2,.35,.28,{White:"#f4f4f1",Brown:"#8a6a4c"}],["chicken",.25,.4,.4,{Red:"#9a4a28",White:"#f1f0ec"}],["duck",.25,.45,.4,{Yellow:"#e3bc3a",White:"#f1f0ec"}],["peacock",.6,1,1,{Blue:"#1f5f9a"}],["bird",.14,.22,.18,{Blue:"#3f7ac0",Red:"#c0362c",Yellow:"#e3bc3a"}]])for(const[cn,cc]of Object.entries(cols))put("Animals",v==="bird"||v==="chicken"||v==="duck"||v==="peacock"?"Birds":"Animals",`${cn} ${v}`,w,d,h,cc,"animal",v);
+
+/* ---- tidy the older items into the same groups ---- */
+for(const[n,c]of Object.entries(CAT)){if(c.sub)continue;const k=c.kit;
+const to=k==="table"||k==="desk"?["Tables","Classic"]:k==="chair"?["Chairs","Classic"]:k==="lamp"||k==="fan"?["Lights","Classic"]:k==="win"?["Windows","Classic"]:k==="door"?["Doors","Classic"]:k==="car"?["Cars & garage","Cars"]:k==="gate"||k==="fence"?["Walls & gates","Classic"]:k==="pool"?["Pools","Pools"]:k==="tree"||k==="flowers"||k==="rock"?["Garden","Classic"]:k==="curtain"?["Curtains","Classic"]:k==="rug"?["Decor","Rugs"]:/Lounge/.test(c.cat)?["Living","Classic"]:/Dining/.test(c.cat)?["Living","Study"]:/Outside/.test(c.cat)?["Garden","Features"]:/Decor/.test(c.cat)?["Decor","Classic"]:/Gym/.test(c.cat)?["Fun and gym","Gym"]:[c.cat,"Classic"];[c.cat,c.sub]=to}
+
+/* ---- more rooms ---- */
+Object.assign(ROOMS,{"Master bedroom":[4.5,4,"herring"],"Guest room":[3,3,"carpet"],"Kids room":[3,3.2,"oak"],"Open kitchen":[4.5,3.5,"tile"],Scullery:[2,2.4,"tile"],Pantry:[1.8,1.8,"tile"],"Family room":[5,4.5,"oak"],"TV room":[4,3.5,"walnut"],Office:[3,2.8,"walnut"],Gym:[4,3.5,"concrete"],"Games room":[5,4,"checker"],Library:[3.5,3,"walnut"],"Guest toilet":[1.5,1.8,"mosaic"],"En suite":[2.6,2.2,"marble"],Foyer:[2.5,2.5,"marble"],Verandah:[6,2.2,"wood"],"Double garage":[6,6,"concrete"],"Triple garage":[9,6,"concrete"],Workshop:[4,4,"concrete"],Storeroom:[2,2,"concrete"],"Cinema room":[5,4,"carpet"],"Prayer room":[3,3,"wood"],Nursery:[2.8,3,"carpet"],Sunroom:[4,3,"tile"]});
 /* ---------- state and saving ---------- */
 const example=()=>({id:"example",name:"Example: starter home",up:0,roof:"none",objs:[R("Lounge",6,6,5,4),R("Kitchen",11,6,3,4),R("Bedroom",6,10,4,3.4),R("Bathroom",10,10,2.4,2.2),R("Patio",6,3.6,5,2.4),
 I("Sofa",6.3,8.7,2),I("Rug",7.1,7.1),I("Coffee table",7.6,7.6),I("TV unit",7.4,6.15),I("Plant",10.2,9.2),I("Front door",9.4,5.875),I("Sliding window",6.7,5.875),I("Casement window",11.8,5.875),
@@ -431,6 +653,13 @@ if(mode==="orbit")rooms.filter(r=>!covered(r)).forEach(roofFor);
 if(mode==="in")for(const r of rooms.filter(r=>wallH(r)&&!covered(r))){const style=r.cs||"flat";if(style==="open")continue;const night_=hour>=18||hour<7,cc=r.cc||"#e4e1da",y=baseY(r)+wallH(r),cx=r.x+r.w/2,cz=r.y+r.h/2;
 const m=new T.Mesh(new T.PlaneGeometry(r.w,r.h),new T.MeshBasicMaterial({color:lin(night_?shade(cc,.55):cc),toneMapped:false,map:r.ct?tex(r.ct):style==="wood"?tex("oak"):null}));if(style==="wood"||r.ct)m.geometry.attributes.uv.array.forEach((v,i,a)=>a[i]=v*(i%2?r.h:r.w)/(1.6*scaleOf(r,"ceil")));m.rotation.x=Math.PI/2;m.position.set(cx,y,cz);m.userData.o=r;house.add(m);
 if(style==="beams")for(let x=r.x+.5;x<r.x+r.w-.2;x+=1)B(house,.14,.16,r.h,x,y-.16,cz,M("#6b4a33",{map:"plaster"})).userData.o=r;
+{const bar=(w,h,d,x,yy,z,col,e)=>{B(house,w,h,d,x,yy,z,M(col,e?{e}:{r:.6})).userData.o=r},edge=(inset,drop,thick,col,e)=>{for(const sd of[-1,1]){bar(r.w-2*inset,thick,thick,cx,y-drop,cz+sd*(r.h/2-inset),col,e);bar(thick,thick,r.h-2*inset,cx+sd*(r.w/2-inset),y-drop,cz,col,e)}};
+if(style==="coffered"){for(let i=0,n=Math.max(2,Math.round(r.w));i<=n;i++)bar(.09,.1,r.h-.2,r.x+.1+i*(r.w-.2)/n,y-.1,cz,"#ffffff");for(let i=0,n=Math.max(2,Math.round(r.h));i<=n;i++)bar(r.w-.2,.1,.09,cx,y-.1,r.y+.1+i*(r.h-.2)/n,"#ffffff")}
+if(style==="tray"){edge(.3,.16,.4,"#f4f2ec");edge(.55,.05,.06,"#ffffff")}
+if(style==="cove"){edge(.22,.14,.14,"#ffffff");edge(.34,.07,.04,"#fff3d0","#ffd98a")}
+if(style==="slats")for(let x=r.x+.2;x<r.x+r.w-.15;x+=.22)bar(.07,.06,r.h-.2,x,y-.06,cz,"#8d6038");
+if(style==="panels"){for(let x=r.x+.6;x<r.x+r.w-.1;x+=.6)bar(.012,.008,r.h-.1,x,y-.008,cz,"#8a877f");for(let z=r.y+.6;z<r.y+r.h-.1;z+=.6)bar(r.w-.1,.008,.012,cx,y-.008,z,"#8a877f")}
+if(style==="spots")for(let x=r.x+.6;x<r.x+r.w-.3;x+=1.1)for(let z=r.y+.6;z<r.y+r.h-.3;z+=1.1)bar(.14,.02,.14,x,y-.02,z,"#fff3d0","#ffd98a")}
 if(style==="cornice")for(const sd of[-1,1]){B(house,r.w-.2,.09,.09,cx,y-.09,cz+sd*(r.h/2-.15),M("#ffffff")).userData.o=r;B(house,.09,.09,r.h-.2,cx+sd*(r.w/2-.15),y-.09,cz,M("#ffffff")).userData.o=r}}
 const lamps=mode==="plan"?[]:items.filter(o=>isLamp(o)&&o.on!==false);
 if(mode==="in")lamps.sort((a,b)=>Math.hypot(a.x-walk.x,a.y-walk.z)-Math.hypot(b.x-walk.x,b.y-walk.z));
@@ -475,7 +704,7 @@ camera.updateProjectionMatrix();camera.updateMatrixWorld();followGrid()}
 function render(now){queued=false;const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
 const dt=Math.min(.05,last?(now-last)/1000:.016);last=now;
 if(mode==="in"){const want=held?{f:[1,0],b:[-1,0],l:[0,-1],r:[0,1]}[held]:[0,0],k=1-Math.exp(-dt*10);for(let i=0;i<2;i++){vel[i]+=(want[i]-vel[i])*k;if(!held&&Math.abs(vel[i])<.02)vel[i]=0}if(vel[0]||vel[1])move(vel[0]*1.7*dt,vel[1]*1.7*dt)}
-const gliding=ease(dt),busy=gliding||!!held||!!vel[0]||!!vel[1]||!!(drag&&drag.moved)||!!pinch;
+const gliding=ease(dt),busy=gliding||!!held||!!vel[0]||!!vel[1]||!!(drag&&drag.moved)||!!pinch||!!window.ALIVE;
 /* slightly softer while moving so frames stay fast, then sharp again when still */
 const full_=Math.min(3,Math.max(window.devicePixelRatio||1,1.5)),ratio=busy?Math.min(full_,1.35):full_;if(busy)draw();else{last=0;setTimeout(()=>{if(!queued)labels(w,h)},0)}if(cv.width!==Math.round(w*ratio)||cv.height!==Math.round(h*ratio)){renderer.setPixelRatio(ratio);renderer.setSize(w,h,false)}place();
 const wpp=mode==="plan"?cam.span/h:0;sky.position.copy(camera.position);if(sel)for(const m of marks.children){const{handle,su,sv,y}=m.userData;if(!handle)continue;const k=wpp||camera.position.distanceTo(new T.Vector3(sel.x+sel.w/2,y,sel.y+sel.h/2))*.0016,pad=k*(handle==="spin"?34:16),[x,z]=toWorld(sel,su*(sel.w/2+pad),sv*(sel.h/2+pad));m.position.set(x,y,z);m.scale.setScalar(k*9)}
@@ -543,7 +772,7 @@ for(const r of here.filter(o=>o.k==="r"&&wallH(o))){const t=wallT(r);for(const[h
 const gaps=doorways.filter(o=>(o.w>=o.h)===!!hz&&Math.abs((hz?o.y+o.h/2:o.x+o.w/2)-line)<t/2+.1).map(o=>[hz?o.x:o.y,(hz?o.x+o.w:o.y+o.h)]).concat(openSides(n).filter(q=>q.hz===hz&&Math.abs(q.line-line)<t/2+.1&&["none","frame","columns"].includes(q.s)).map(q=>[q.a+(q.s==="frame"?.3:t/2),q.b-(q.s==="frame"?.3:t/2)])).filter(g=>g[1]>a&&g[0]<b).sort((p,q)=>p[0]-q[0]);
 const seg=(p,q)=>{if(q-p>.01)out.push(hz?[p,line-t/2,q,line+t/2]:[line-t/2,p,line+t/2,q])};let at=a-t/2;for(const[g0,g1]of gaps){seg(at,g0+.05);at=Math.max(at,g1-.05)}seg(at,b+t/2)}}
 for(const r of here.filter(o=>o.k==="r"&&railOf(o)!=="none"))for(const[hz,line,a,b]of railSides(r))out.push(hz?[a,line-.05,b,line+.05]:[line-.05,a,line+.05,b]);
-for(const o of here){if(o.k!=="i"||isOpen(o))continue;const kit=CAT[o.t].kit,low=lift(o)+tall(o)<.3,overhead=lift(o)>1.5||kit==="fan"||(kit==="lamp"&&["chand","down","tube","ceiling","sconce"].includes(CAT[o.t].v));if(low||overhead||kit==="stairs"||kit==="rug"||kit==="curtain")continue;
+for(const o of here){if(o.k!=="i"||isOpen(o))continue;const kit=CAT[o.t].kit,low=lift(o)+tall(o)<.3,overhead=lift(o)>1.5||kit==="fan"||kit==="chx"||(kit==="lamp"&&["chand","down","tube","ceiling","sconce"].includes(CAT[o.t].v));if(low||overhead||kit==="stairs"||kit==="rug"||kit==="curtain")continue;
 const a=angle(o),c=Math.abs(Math.cos(a)),q=Math.abs(Math.sin(a));let hw=(o.w*c+o.h*q)/2,hh=(o.w*q+o.h*c)/2;if(kit==="tree"){hw*=.15;hh*=.15}const x=o.x+o.w/2,z=o.y+o.h/2;out.push([x-hw,z-hh,x+hw,z+hh])}
 return out}
 const touching=(x,z,b)=>Math.hypot(x-clamp(x,b[0],b[2]),z-clamp(z,b[1],b[3]))<BODY;
@@ -607,7 +836,7 @@ sec("Room",row(el("label",{className:"f"},"Type",opts(types,o.t,v=>set(o=>o.t=v)
 if(!wallH(o)){sec("Railing",chips([["none","None"],["glass","Glass"],["bars","Steel bars"],["timber","Timber"],["wall","Low wall"]],railOf(o),k=>set(o=>o.rail=k)),sliderRow("Rail height",o.railh||1.05,.4,2,.05,fmt,(o,v)=>o.railh=v));if(o.t==="Balcony"||o.t==="Patio")f.append(row(btn("Add full walls",()=>set(o=>o.walls=true))))}
 else{if(o.t==="Balcony"||o.t==="Patio")f.append(row(btn("Remove walls",()=>set(o=>o.walls=false))));
 {const i=ed.side??0;sec("Open up a wall",chips([["0","Top"],["1","Bottom"],["2","Left"],["3","Right"]],String(i),k=>{ed.side=+k;again()}),chips([["","Solid wall"],["none","Fully open"],["frame","Wide opening"],["half","Half wall"],["columns","Columns"],["slats","Wood slats"]],o.open?.[i]||"",k=>set(o=>{o.open={...(o.open||{})};if(k)o.open[i]=k;else delete o.open[i]})))}
-sec("Ceiling style",chips([["flat","Flat"],["cornice","Cornice"],["beams","Beams"],["wood","Timber"],["open","None"]],o.cs||"flat",k=>set(o=>o.cs=k)));
+sec("Ceiling style",chips([["flat","Flat"],["cornice","Cornice"],["beams","Beams"],["wood","Timber"],["coffered","Coffered"],["tray","Tray"],["cove","Light strip"],["slats","Slats"],["panels","Panels"],["spots","Spotlights"],["open","None"]],o.cs||"flat",k=>set(o=>o.cs=k)));
 sec("Roof shape",chips([["","Same as house"],["none","None"],["gable","Gable"],["hip","Hip"],["shed","Slope"],["flat","Flat"]],o.roof||"",k=>{if(mode!=="orbit")setMode("orbit");set(o=>o.roof=k)}),sliderRow("Roof pitch",o.pitch||cur.pitch||25,5,50,1,v=>v+"°",(o,v)=>o.pitch=v))}}
 else{const same={};for(const k in CAT)if(CAT[k].cat===CAT[o.t].cat)same[k]=k;
 sec("Swap for another",row(opts(same,o.t,v=>set(o=>{o.t=v;for(const k of["ht","el","c","all","parts","ptex","skin"])delete o[k];if(!isOpen(o)){const a=turn(o);o.w=a%2?CAT[v].d:CAT[v].w;o.h=a%2?CAT[v].w:CAT[v].d}}))));
@@ -647,7 +876,7 @@ $("totals").textContent="Floor area "+area(r.filter(wallH).reduce((a,o)=>a+o.w*o
 for(const k of["Bedroom","Kitchen","Bathroom"])if(!r.some(o=>o.t===k))out.push(["Add a "+k.toLowerCase(),"People need to sleep, cook and wash. A home without one is not complete."]);
 r.forEach((a,i)=>r.slice(i+1).forEach(b=>{if(lvOf(a)===lvOf(b)&&a.x<b.x+b.w-.01&&b.x<a.x+a.w-.01&&a.y<b.y+b.h-.01&&b.y<a.y+a.h-.01)out.push([(a.label||a.t)+" and "+(b.label||b.t)+" overlap","Two rooms cannot use the same floor. Slide one until the walls meet."])}));
 const near=(i,a)=>{const x=i.x+i.w/2,y=i.y+i.h/2;return inside(i,a)&&Math.min(Math.abs(x-a.x),Math.abs(x-a.x-a.w),Math.abs(y-a.y),Math.abs(y-a.y-a.h))<.3};
-for(const a of r.filter(wallH)){const n=a.label||a.t;if(!["Passage","Garage"].includes(a.t)&&!items.some(i=>CAT[i.t].kit==="win"&&near(i,a)))out.push([n+" has no window","It will be dark and damp. Put a window on an outside wall."]);if(!items.some(i=>CAT[i.t].kit==="door"&&near(i,a)))out.push([n+" has no door","Nobody can get in. Put a door on one of its walls."]);if(a.t==="Bedroom"&&Math.min(a.w,a.h)<2.5)out.push([n+" is narrow","Under "+fmt(2.5)+" wide, it is hard to walk around a bed."])}
+for(const a of r.filter(wallH)){const n=a.label||a.t;if(!["Passage","Garage"].includes(a.t)&&!items.some(i=>CAT[i.t].kit==="win"&&near(i,a)))out.push([n+" has no window","It will be dark and damp. Put a window on an outside wall."]);if(!Object.values(a.open||{}).includes("none")&&!items.some(i=>CAT[i.t].kit==="door"&&near(i,a)))out.push([n+" has no door","Nobody can get in. Put a door on one of its walls."]);if(a.t==="Bedroom"&&Math.min(a.w,a.h)<2.5)out.push([n+" is narrow","Under "+fmt(2.5)+" wide, it is hard to walk around a bed."])}
 if(!out.length)out.push(["All checks pass","Now try making it smaller without losing comfort. Less floor costs less to build."]);
 const u=$("tips");u.textContent="";for(const[a,b]of out.slice(0,10))u.append(el("li",{},el("b",{textContent:a}),el("span",{className:"mute",textContent:b})))}
 /* ---------- wiring ---------- */
@@ -758,6 +987,177 @@ const[db,user]=await Promise.all([claude.use("db"),claude.use("user")]);if(!db||
 let first=true;c.onSnapshot(q=>{if(q.metadata&&q.metadata.fromCache)return;const remote={};for(const s of q.docs){const d=JSON.parse(JSON.stringify(s.data()));remote[d.id]=d;if(!all[d.id]||d.up>all[d.id].up)all[d.id]=d}
 col=c;if(first){first=false;for(const d of Object.values(all))if(!remote[d.id]||d.up>remote[d.id].up)push(d)}cache();
 if(!drag){const m=all[cur.id];let next=null;if(m&&m!==cur&&m.up>cur.up)next=m.dead?(alive()[0]||example()):m;else if(cur.id==="example"&&alive()[0])next=alive()[0];if(next){cur=known(next);sel=null;hist=[];redo=[];$("name").value=cur.name;fit();refresh()}list()}say("Saved ✓")},()=>say("Saved on this device only"))})();
+/* ====================================================================== WORLD, LIBRARY, ACTION, CHECKS */
+{
+const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem("homeStudio."+k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem("homeStudio."+k,JSON.stringify(v))}catch(e){}}};
+const menu=document.querySelector('[data-p="build"]'),side=$("hmenu").parentElement;
+const button=(label,fn,id)=>{const b=el("button",{type:"button",textContent:label,onclick:fn});if(id)b.id=id;return b};
+
+/* ---------- library: groups, pages, recent, tap to place, room shapes ---------- */
+let group="All",shown=30,recent=store.get("recent",[]),tapPlace=store.get("tap",false),waiting=null,lastCat="";
+const ORDER=["Recent","Rooms","Room shapes","Windows","Doors","Living","TV & tech","Tables","Chairs","Bedroom","Kitchen","Bathroom","Lights","Curtains","Decor","Garden","Walls & gates","Pools","Cars & garage","Animals"];
+const cats=[...ORDER,...new Set(Object.values(CAT).map(c=>c.cat).filter(c=>!ORDER.includes(c)))];
+const subs=el("div",{id:"subs",className:"chips"}),opts=el("div",{className:"row"});
+$("grid").before(subs,opts);
+const SHAPES={"L shaped living":[["Lounge",0,0,5,4,{3:"none"}],["Dining room",5,0,3,4,{2:"none",1:"none"}],["Open kitchen",5,4,3,3,{0:"none"}]],
+"Open plan living":[["Lounge",0,0,5,5,{3:"none"}],["Dining room",5,0,3,5,{2:"none",3:"none"}],["Open kitchen",8,0,4,5,{2:"none"}]],
+"T shaped":[["Lounge",0,0,8,4,{1:"none"}],["Dining room",2.5,4,3,3,{0:"none"}]],
+"U shaped with courtyard":[["Bedroom",0,0,3.5,6],["Lounge",0,6,10,4],["Bedroom",6.5,0,3.5,6],["Patio",3.5,0,3,6]],
+"Two bedroom house":[["Lounge",0,0,5,4.5,{3:"frame"}],["Open kitchen",5,0,4,3],["Passage",5,3,4,1.5,{2:"none"}],["Bedroom",0,4.5,3.5,3.5],["Bathroom",3.5,4.5,2,3.5],["Master bedroom",5.5,4.5,3.5,3.5]],
+"Three bedroom house":[["Lounge",0,0,6,5,{3:"none"}],["Dining room",6,0,3.5,5,{2:"none"}],["Open kitchen",9.5,0,3.5,5,{2:"half"}],["Passage",0,5,13,1.4],["Master bedroom",0,6.4,4.5,4],["En suite",4.5,6.4,2,4],["Bedroom",6.5,6.4,3.2,4],["Bathroom",9.7,6.4,3.3,4],["Kids room",13,0,3.5,4]],
+"Bachelor studio":[["Lounge",0,0,4.5,4,{3:"slats"}],["Kitchen",4.5,0,2.5,4,{2:"slats"}],["Bathroom",4.5,4,2.5,2]],
+"Braai verandah and lounge":[["Lounge",0,0,6,4.5,{1:"frame"}],["Verandah",0,4.5,6,2.5,{0:"frame",1:"columns",2:"columns",3:"columns"}]]};
+function openUp(rooms){const door=Object.keys(CAT).find(n=>n==="Door")||Object.keys(CAT).find(n=>CAT[n].kit==="door"),has=(r,k)=>cur.objs.some(i=>{if(i.k!=="i"||CAT[i.t]?.kit!==k||lvOf(i)!==lvOf(r))return false;const x=i.x+i.w/2,y=i.y+i.h/2;return x>=r.x-.2&&x<=r.x+r.w+.2&&y>=r.y-.2&&y<=r.y+r.h+.2});
+const mid=(r,s)=>s===0?[r.x+r.w/2,r.y]:s===1?[r.x+r.w/2,r.y+r.h]:s===2?[r.x,r.y+r.h/2]:[r.x+r.w,r.y+r.h/2];
+const outer=(r,s)=>{const[x,y]=mid(r,s),px=x+(s===2?-.3:s===3?.3:0),py=y+(s===0?-.3:s===1?.3:0);return!rooms.some(q=>q!==r&&px>q.x&&px<q.x+q.w&&py>q.y&&py<q.y+q.h)};
+const put_=(n,r,s,shift)=>{const c=CAT[n],a=s>1?1:0,[x,y]=mid(r,s),o=I(n,0,0,a);o.x=x-o.w/2+(a?0:shift);o.y=y-o.h/2+(a?shift:0);if(level)o.lv=level;toWall(o);cur.objs.push(o)};
+for(const r of rooms){if(!wallH(r))continue;const solid=[1,0,2,3].filter(s=>!r.open?.[s]);if(!solid.length)continue;let used=null;
+if(!has(r,"door")&&!Object.values(r.open||{}).includes("none")){used=solid.find(s=>!outer(r,s))??solid[0];put_(door,r,used,0)}
+if(!["Passage","Garage"].includes(r.t)&&!has(r,"win")){const s=solid.find(s=>s!==used&&outer(r,s));if(s!==undefined)put_("Window",r,s,0)}}}
+function addShape(name){remember();const list=SHAPES[name],minX=Math.min(...list.map(a=>a[1])),minY=Math.min(...list.map(a=>a[2])),wd=Math.max(...list.map(a=>a[1]+a[3]))-minX,ht=Math.max(...list.map(a=>a[2]+a[4]))-minY;
+const[vx,vz]=viewPoint(),here=onLevel().filter(q=>q.k==="r");let x0=Math.round((vx-wd/2)*10)/10,z0=Math.round((vz-ht/2)*10)/10;
+const clash=(x,z)=>here.some(q=>x<q.x+q.w&&q.x<x+wd&&z<q.y+q.h&&q.y<z+ht);if(clash(x0,z0))x0=Math.max(...here.map(q=>q.x+q.w))+1;
+for(const[t,x,y,w,h,open]of list){const o=R(ROOMS[t]?t:"Lounge",x0+x,z0+y,w,h);if(level)o.lv=level;if(open)o.open={...open};cur.objs.push(o)}openUp(cur.objs.slice(-list.length));sel=null;closeDrawer();changed();fit();say(name+" added.")}
+function place_(kind,name){recent=[name,...recent.filter(n=>n!==name)].slice(0,30);store.set("recent",recent);
+if(tapPlace&&kind==="i"){waiting=name;closeDrawer();if(mode==="in")setMode("orbit");say("Tap the spot for the "+name+".");return}insert(kind,name)}
+library=function(){const q=$("q").value.trim().toLowerCase(),g=$("grid");g.textContent="";if(watcher)watcher.disconnect();if(!cats.includes(catSel))catSel="Rooms";if(lastCat!==catSel+q){shown=30;if(lastCat.replace(q,"")!==catSel)group="All";lastCat=catSel+q}
+const card=(title,sub,fn,img)=>{const b=el("button",{type:"button"});if(img){const i=el("img",{alt:""});i.dataset.n=img;b.append(i);watcher?watcher.observe(i):i.src=thumb(img)}b.append(title,el("small",{textContent:sub}));b.onclick=fn;g.append(b)};
+const item=n=>{const c=CAT[n];card(n,fmt(c.w)+" × "+fmt(c.kit==="win"||c.kit==="door"?c.h:c.d),()=>place_("i",n),n)};
+let names=[],groups=[];
+if(q){const words=q.split(/\s+/);for(const t in ROOMS)if((t+" room").toLowerCase().includes(q))card(t,fmt(ROOMS[t][0])+" × "+fmt(ROOMS[t][1]),()=>insert("r",t));names=Object.keys(CAT).filter(n=>{const s=(n+" "+CAT[n].cat+" "+CAT[n].sub).toLowerCase();return words.every(w=>s.includes(w))})}
+else if(catSel==="Rooms")for(const t in ROOMS)card(t,fmt(ROOMS[t][0])+" × "+fmt(ROOMS[t][1]),()=>insert("r",t));
+else if(catSel==="Room shapes")for(const n in SHAPES)card(n,SHAPES[n].length+" spaces",()=>addShape(n));
+else if(catSel==="Recent")names=recent.filter(n=>CAT[n]);
+else{const all_=Object.keys(CAT).filter(n=>CAT[n].cat===catSel);groups=[...new Set(all_.map(n=>CAT[n].sub))];names=group==="All"?all_:all_.filter(n=>CAT[n].sub===group)}
+names.slice(0,shown).forEach(item);
+if(names.length>shown)g.append(button(`Show more (${names.length-shown} left)`,()=>{const top=g.scrollTop,d=$("drawer").scrollTop;shown+=30;library();g.scrollTop=top;$("drawer").scrollTop=d}));
+if(!g.children.length)g.append(el("p",{className:"mute",textContent:catSel==="Recent"&&!q?"Things you add will show here.":"Nothing found. Try a shorter word."}));
+subs.textContent="";if(groups.length>1)for(const s of["All",...groups]){const b=button(s,()=>{group=s;shown=30;library()});b.setAttribute("aria-pressed",s===group);subs.append(b)}
+opts.textContent="";opts.append(button(tapPlace?"Placing: I tap the spot":"Placing: automatic",()=>{tapPlace=!tapPlace;store.set("tap",tapPlace);library()}),el("span",{className:"mute",textContent:names.length?names.length+" choices":""}));
+for(const b of $("cats").children)b.setAttribute("aria-pressed",!q&&b.textContent===catSel)};
+$("cats").textContent="";for(const c of cats)$("cats").append(button(c,()=>{catSel=c;group="All";$("q").value="";$("grid").scrollTop=0;library()}));
+$("q").oninput=library;library();
+
+/* ---------- touch: swiping in 3D always turns the view ---------- */
+const down=cv.onpointerdown,move_=cv.onpointermove,up=cv.onpointerup;let fling=[0,0],trail=[],flinging=0,multi=false;
+cv.onpointerdown=e=>{cancelAnimationFrame(flinging);if(!touches.size)multi=false;down(e);if(touches.size>1)multi=true;trail=[];
+if(mode==="orbit"&&drag&&drag.before&&!drag.size&&drag.o!==sel)drag={p:drag.p,last:drag.p,moved:false,tap:drag.o}};
+cv.onpointermove=e=>{if(touches.has(e.pointerId)){trail.push([...at(e),performance.now()]);if(trail.length>5)trail.shift()}move_(e)};
+let act=false;
+cv.onpointerup=cv.onpointercancel=e=>{const d=drag,tap=e.type==="pointerup"&&d&&!d.moved&&!multi;
+if(tap&&waiting){const p=at(e),g=onPlane(p,level*LH),n=waiting;touches.delete(e.pointerId);drag=null;if(g){waiting=null;remember();const o=I(n,0,0);if(level)o.lv=level;o.x=snapv(g.x-o.w/2);o.y=snapv(g.z-o.h/2);if(isOpen(o))toWall(o,4);else if(snapOn)fitItem(o);cur.objs.push(o);sel=o;changed();say("Placed. Pick again from ＋ for another.")}return}
+if(tap&&act&&mode!=="plan"){const o=d.o||d.tap||picked(d.p);touches.delete(e.pointerId);drag=null;if(o&&o.k==="i")doAct(o);return}
+up(e);
+if(mode==="orbit"&&e.type==="pointerup"&&d?.moved&&!d.before&&!multi&&trail.length>1){const a=trail[0],b=trail[trail.length-1],ms=b[2]-a[2];if(ms>0&&performance.now()-b[2]<80){fling=[(b[0]-a[0])/ms*16,(b[1]-a[1])/ms*16];const spin=()=>{fling=[fling[0]*.92,fling[1]*.92];if(Math.hypot(...fling)<.6||mode!=="orbit"||touches.size)return;const k=.006;cam.yaw-=fling[0]*k*lookSpeed*swipe;cam.pitch=clamp(cam.pitch+fling[1]*k*.7*lookSpeed*swipe,.08,1.5);draw();flinging=requestAnimationFrame(spin)};spin()}}};
+
+/* ---------- action mode: use the things in the home ---------- */
+const actBtn=button("▶ Act",()=>{act=!act;actBtn.setAttribute("aria-pressed",act);if(act){if(mode==="plan")setMode("orbit");sel=null;refresh();say("Action on: tap doors, gates, fridge, stove, TV, lights, taps, pool.")}else say("Action off.")},"hact");
+actBtn.setAttribute("aria-pressed",false);$("hsnap").after(actBtn);
+function doAct(o){const c=CAT[o.t],k=c.kit;
+if(k==="door"){o.open=!o.open;animateDoors();return}
+if(k==="curtain")o.shut=!o.shut;
+else if(k==="lamp"||k==="chx"){o.on=o.on===false;if(hour>7&&hour<18&&o.on!==false)say("Light on. It shows best in the evening.")}
+else if(k==="fnc"&&c.v.includes("|gate"))o.act=!o.act;
+else if(k==="pl"||k==="pool"){swim(o);return}
+else if(/fridge|stove|kit|tvx|tv|basin|shw|shower|tub|bath|washer|cabinet|carx|car/.test(k))o.act=!o.act;
+else{say("Nothing to do with this one.");return}
+changed();sel=null;refresh()}
+function swim(o){setMode("in");walk.x=o.x+o.w/2;walk.z=o.y+o.h-.6;walk.yaw=0;walk.pitch=-.18;walk.y=level*LH-1.1;swimming=o;say("Swimming. Use the arrows. Tap Plan or 3D to get out.");life();draw()}
+let swimming=null;
+const build=itemGroup;
+itemGroup=function(o,planMode){const g=build(o,planMode),c=CAT[o.t],k=c.kit;
+if(k==="fnc"&&o.act&&c.v.includes("|gate")){const old=g.children[0];g.remove(old);dispose(old);const body=new T.Group();KIT.fnc(body,c.v.split("|").length&&(turn(o)%2?o.h:o.w),turn(o)%2?o.w:o.h,tall(o),o.c||c.c,c.v+"|open");g.add(body)}
+if(!o.act||planMode||isOpen(o))return g;const a=turn(o),w=a%2?o.h:o.w,d=a%2?o.w:o.h,h=tall(o),e=new T.Group();e.userData.fx=1;g.add(e);const glow=(col,em)=>M(col,{e:em});
+if(k==="fridge"){B(e,w-.08,h-.12,.01,0,.06,d/2+.012,glow("#f4f8fa","#8fa0a8"));for(let i=1;i<5;i++){const y=i*h/5;B(e,w-.1,.015,.18,0,y,d/2+.1,GLASS());for(let j=0;j<4;j++)C(e,.04,.04,.12+((i+j)%3)*.05,-w*.3+j*w*.2,y+.015,d/2+.1,M(["#c0262c","#e3bc3a","#4d8a40","#f4f4f1","#e0802a"][(i*2+j)%5]))}const leaf=B(e,.05,h-.08,w-.04,w/2,.04,d/2+w/2,GLOSS(o.c||c.c));leaf.material=leaf.material}
+else if(k==="stove"||(k==="kit"&&c.v.startsWith("hob"))){const y=h+.02;C(e,.11,.1,.14,-.12,y,0,METAL("#b9bcc0"));for(let i=0;i<10;i++){const t=new T.Mesh(new T.ConeGeometry(.012,.05,6),glow("#5aa0ff","#2a70ff"));t.position.set(.16+Math.cos(i*.63)*.08,y+.02,Math.sin(i*.63)*.08);e.add(t)}for(let i=0;i<8;i++){const s=S(e,.04+i*.008,-.12+Math.sin(i*2)*.04,y+.2+i*.09,Math.cos(i*3)*.03,M("#ffffff",{op:.22}));s.userData.steam=y+.2}}
+else if(k==="tvx"||k==="tv"){const sh=k==="tv"?h*.55:h;g.traverse(m=>{if(m.isMesh&&m.userData.screen)m.material=glow("#2b6fd0","#2a62b8")});const y=k==="tv"?h*.45:0,z=k==="tv"?.05:.03;B(e,w*.9,sh*.35,.004,0,y+sh*.08,z,glow("#3f8a4a","#2c6a34"));B(e,w*.9,sh*.48,.004,0,y+sh*.43,z,glow("#6fb8f0","#3a80c0"));S(e,sh*.1,w*.25,y+sh*.7,z,glow("#ffe27a","#ffc830"),.05)}
+else if(k==="basin"||(k==="kit"&&c.v.startsWith("sink"))||k==="tub"||k==="bath"){const top=k==="kit"?h+.3:k==="basin"?h+.12:h+.2,x=k==="tub"||k==="bath"?-w/2+.26:0,z=k==="kit"?-d*.1:0;C(e,.012,.02,k==="tub"||k==="bath"?top-h*.7:.26,x,k==="tub"||k==="bath"?h*.7:top-.26,z,M("#9fd4ee",{op:.7}))}
+else if(k==="shw"||k==="shower"){for(let i=0;i<60;i++){const q=C(e,.004,.004,.1,-w/2+.28+Math.sin(i*5)*.14,.1+(i*.37%1)*h*.78,-d/2+.28+Math.cos(i*7)*.14,M("#cfeaf8",{op:.65}),4);q.userData.drop=h*.86}}
+else if(k==="washer"){const t=new T.Mesh(new T.TorusGeometry(.17,.025,8,32),glow("#4ab0ff","#2a80d0"));t.position.set(0,h*.45,d/2+.02);t.userData.spin=1;e.add(t)}
+else if(k==="cabinet"){B(e,w-.08,h-.12,.01,0,.06,d/2+.015,M("#2a2018"));for(let i=0;i<9;i++)B(e,w/12,h*.55,d*.4,-w*.4+i*w*.1,h*.28,d/2,FAB(["#27395a","#a8323a","#eeece6","#3f6b4a","#c99a2e"][i%5]),.02);for(const i of[-1,1])B(e,.03,h-.08,w/2,i*w/2,.04,d/2+w/4,WOODm(o.c||c.c))}
+else if(k==="carx"||k==="car"){for(const i of[-1,1]){const l=new T.Mesh(new T.ConeGeometry(.45,2,20,1,true),new T.MeshBasicMaterial({color:lin("#fff2b0"),transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide}));l.rotation.x=-Math.PI/2;l.position.set(i*w*.3,h*.45,d/2+1.05);e.add(l)}}
+return g};
+
+/* ---------- sky, weather, time, land, sea, birds ---------- */
+const WEATHER={clear:["#4f7fb8","#9fc0e0","#e6eef4",.9,1],cloudy:["#7d8a99","#aab4bf","#d4d8dc",2.2,.65],rain:["#4a5564","#77828f","#aeb5bc",2.6,.45],storm:["#232a36","#414a58","#6a727e",3,.28],hot:["#3f7fc8","#a9cbe0","#fbe8c4",.3,1.18]};
+let painted="";
+function paintSky(){const w=cur.weather||"clear",hr=Math.round(hour*2)/2,key=w+hr;if(key===painted)return;painted=key;const[top,mid,low,clouds]=WEATHER[w],g=skyC.getContext("2d");
+const night=clamp(1-Math.sin((hr-5.5)/14*Math.PI)*2.2,0,1),glow=Math.max(0,1-Math.abs(hr-6.5)/1.6,1-Math.abs(hr-18)/1.8),mix=(a,b,k)=>"#"+lin(a).convertLinearToSRGB().lerp(new T.Color(b),k).getHexString();
+const hex=(a,b,k)=>{const p=i=>parseInt(a.slice(i,i+2),16),q=i=>parseInt(b.slice(i,i+2),16);return"#"+[1,3,5].map(i=>Math.round(p(i)+(q(i)-p(i))*k).toString(16).padStart(2,"0")).join("")};
+const c0=hex(top,"#070b1c",night),c1=hex(hex(mid,"#c97f9a",glow*.6),"#111a36",night),c2=hex(hex(low,"#ff9a4a",glow*.85),"#1c2747",night);
+const gr=g.createLinearGradient(0,0,0,290);gr.addColorStop(0,c0);gr.addColorStop(.62,c1);gr.addColorStop(1,c2);g.fillStyle=c2;g.fillRect(0,0,1024,512);g.fillStyle=gr;g.fillRect(0,0,1024,290);
+seed=77;if(night>.5&&w!=="rain"&&w!=="storm"){g.fillStyle="#fff";for(let i=0;i<420;i++){g.globalAlpha=.35+rnd()*.65;const s=rnd()<.04?2.4:1.2;g.fillRect(rnd()*1024,rnd()*250,s,s)}g.globalAlpha=1;g.beginPath();g.arc(760,90,13,0,7);g.fill();g.fillStyle=c0;g.beginPath();g.arc(766,86,11,0,7);g.fill()}
+else if(night<.5&&(w==="clear"||w==="hot")){const sx=((hr-6)/12)*900+60,sy=235-Math.sin(clamp((hr-6)/12,0,1)*Math.PI)*185,q=g.createRadialGradient(sx,sy,0,sx,sy,w==="hot"?90:55);q.addColorStop(0,"#fffdf0");q.addColorStop(.18,"rgba(255,240,190,.95)");q.addColorStop(1,"rgba(255,220,150,0)");g.fillStyle=q;g.fillRect(sx-100,sy-100,200,200)}
+const shade_=w==="storm"?"70,76,88":w==="rain"?"150,156,166":night>.5?"60,70,100":glow>.3?"255,200,170":"255,255,255";for(let k=0;k<Math.round(26*clouds);k++){const x=rnd()*1024,y=50+rnd()*180;for(let i=0;i<40;i++){const px=x+(rnd()-.5)*170,py=y+(rnd()-.5)*30,r=8+rnd()*24,q=g.createRadialGradient(px,py,0,px,py,r);q.addColorStop(0,`rgba(${shade_},${w==="clear"?.16:.24})`);q.addColorStop(1,`rgba(${shade_},0)`);g.fillStyle=q;g.fillRect(px-r,py-r,r*2,r*2)}}
+skyT.needsUpdate=true}
+const lightWas=light;
+light=function(){lightWas();if(mode==="plan")return;paintSky();const w=cur.weather||"clear",k=WEATHER[w][4];sunL.intensity*=k;hemi.intensity*=w==="storm"?.6:w==="rain"?.8:1;sky.material.color.setScalar(1);
+const night=clamp(1-Math.sin((hour-5.5)/14*Math.PI)*2.2,0,1),base={clear:"#b9cbdc",cloudy:"#b7bdc4",rain:"#8d959e",storm:"#565e6a",hot:"#efdfc0"}[w];scene.background=lin(base).lerp(lin("#141c36"),night);scene.fog=new T.Fog(scene.background,w==="rain"?25:w==="storm"?18:90,w==="rain"?160:w==="storm"?120:420);
+if(sea)sea.material.color.copy(lin("#1f7fae")).lerp(lin("#0b1f38"),night)};
+/* distant hills keep the plot itself flat; a beach site adds sand and ocean */
+let land=null,sea=null,landKey="";
+function landscape(){const b=bounds(),site=cur.site||"field",cx=(b.x0+b.x1)/2,cz=(b.y0+b.y1)/2,r0=Math.max(b.x1-b.x0,b.y1-b.y0)/2+22,key=[site,Math.round(cx),Math.round(cz),Math.round(r0),cur.ground,mode==="plan"].join();if(key===landKey)return;landKey=key;
+for(const m of[land,sea])if(m){scene.remove(m);dispose(m)}land=sea=null;if(mode==="plan"||site==="flat")return;
+const geo=new T.RingGeometry(r0,r0+220,96,18),p=geo.attributes.position,col=[];for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),r=Math.hypot(x,y),ang=Math.atan2(y,x),far=clamp((r-r0-14)/90,0,1);let hgt=far*far*(9+6*Math.sin(ang*3+1)+4*Math.sin(ang*7+r*.03)+1.5*Math.sin(x*.2)*Math.cos(y*.17));
+if(site==="beach"&&y<0)hgt*=clamp(1+y/r*3,0,1);p.setZ(i,Math.max(0,hgt));const c=lin(site==="beach"?"#d8c598":far>.55?"#4f6b3a":"#7c9a4e");col.push(c.r,c.g,c.b)}
+geo.setAttribute("color",new T.Float32BufferAttribute(col,3));geo.computeVertexNormals();land=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:1}));land.rotation.x=-Math.PI/2;land.position.set(cx,.002,cz);scene.add(land);
+if(site==="beach"){const t=tex("linen").clone();t.needsUpdate=true;t.repeat.set(60,30);sea=new T.Mesh(new T.PlaneGeometry(600,300,1,1),new T.MeshStandardMaterial({color:lin("#1f7fae"),roughness:.12,metalness:.35,bumpMap:t,bumpScale:.25}));if(envMap){sea.material.envMap=envMap;sea.material.envMapIntensity=.6}sea.rotation.x=-Math.PI/2;sea.position.set(cx,.05,b.y1+12+150);
+const foam=new T.Mesh(new T.PlaneGeometry(600,1.2),M("#f2f7f8",{op:.75}));foam.position.set(0,-149.4,.02);sea.add(foam);scene.add(sea)}}
+const birds=new T.Group();scene.add(birds);for(let i=0;i<9;i++){const b=new T.Group(),m=new T.MeshBasicMaterial({color:lin("#23262b"),side:T.DoubleSide});for(const s of[-1,1]){const g=new T.BufferGeometry().setFromPoints([new T.Vector3(0,0,.12),new T.Vector3(s*.55,0,-.06),new T.Vector3(0,0,-.1)]);g.computeVertexNormals();const wg=new T.Mesh(g,m);wg.userData.s=s;b.add(wg)}b.scale.setScalar(i<4?1:2.2);birds.add(b)}birds.visible=false;
+const RAIN=900,rainPos=new Float32Array(RAIN*6),rainGeo=new T.BufferGeometry();for(let i=0;i<RAIN;i++){const x=(Math.random()-.5)*40,y=Math.random()*18,z=(Math.random()-.5)*40;rainPos.set([x,y,z,x,y-.45,z],i*6)}rainGeo.setAttribute("position",new T.BufferAttribute(rainPos,3));
+const rain=new T.LineSegments(rainGeo,new T.LineBasicMaterial({color:lin("#c3d6e8"),transparent:true,opacity:.55}));rain.visible=false;rain.frustumCulled=false;scene.add(rain);
+let running=false,prev=0,tick=0,daypass=false,movers=[];
+function needsLife(){return mode!=="plan"&&(daypass||store.get("birds",true)||/rain|storm/.test(cur.weather||"")||swimming||movers.length)}
+function life(){if(running)return;running=true;const step=now=>{if(!needsLife()||document.hidden){running=false;window.ALIVE=false;rain.visible=birds.visible=false;draw();return}requestAnimationFrame(step);if(now-prev<33)return;const dt=Math.min(.1,(now-prev)/1000);prev=now;tick+=dt;window.ALIVE=true;
+const b=bounds(),cx=(b.x0+b.x1)/2,cz=(b.y0+b.y1)/2;
+birds.visible=store.get("birds",true)&&hour>5.5&&hour<18.5&&!/rain|storm/.test(cur.weather||"");birds.children.forEach((bd,i)=>{const far=i<4?1:2.6,r=(9+i*1.7)*far,a=tick*(.22-i*.012)+i*1.9;bd.position.set(cx+Math.cos(a)*r,(6+(i%4)*1.3)*(far>1?1.8:1)+Math.sin(tick+i)*.5,cz+Math.sin(a)*r);bd.rotation.y=-a;for(const w of bd.children)w.rotation.z=w.userData.s*Math.sin(tick*9+i)*.5});
+rain.visible=/rain|storm/.test(cur.weather||"");if(rain.visible){const sp=cur.weather==="storm"?17:11;for(let i=0;i<RAIN;i++){let y=rainPos[i*6+1]-sp*dt;if(y<0)y+=18;rainPos[i*6+1]=y;rainPos[i*6+4]=y-.45}rainGeo.attributes.position.needsUpdate=true;rain.position.set(camera.position.x,0,camera.position.z);if(cur.weather==="storm"&&Math.random()<.006)renderer.toneMappingExposure=3;else if(renderer.toneMappingExposure>2)renderer.toneMappingExposure=1.3}
+movers.forEach((m,i)=>{const t=tick*.5+i*2.1,hop=/rabbit|bird|chicken|duck/.test(m.userData.animal);m.position.set(Math.sin(t*.7)*.5,hop?Math.max(0,Math.sin(t*9))*.07:0,Math.cos(t*.5)*.5);m.rotation.y=Math.sin(t*.4)*1.2});
+house.traverse(m=>{const u=m.userData;if(u.steam!==undefined){m.position.y+=dt*.35;if(m.position.y>u.steam+.8)m.position.y=u.steam}if(u.drop!==undefined){m.position.y-=dt*2.4;if(m.position.y<.1)m.position.y=u.drop}if(u.spin)m.rotation.z+=dt*6;if(u.water)m.position.y+=Math.sin(tick*2.2)*.0006});
+if(sea&&sea.material.bumpMap){sea.material.bumpMap.offset.y-=dt*.04;sea.material.bumpMap.offset.x+=dt*.012}
+if(swimming){if(mode!=="in")swimming=null;else{walk.y=level*LH-1.1+Math.sin(tick*2)*.04;sm.w={...walk}}}
+if(daypass&&Math.floor(tick*2)!==Math.floor((tick-dt)*2)){const was=hour>=18||hour<7;hour=(hour+.5)%24;$("sun").value=hour;if((hour>=18||hour<7)!==was)rebuild();else light()}
+draw()};requestAnimationFrame(step)}
+const rebuildWas=rebuild;
+rebuild=function(){rebuildWas();landscape();movers=[];house.traverse(m=>{if(m.userData.animal)movers.push(m)});if(mode!=="plan")life()};
+const modeWas=setMode;setMode=function(m){if(m!=="in")swimming=null;modeWas(m);landKey="";rebuild();draw()};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&mode!=="plan")life()});
+
+/* ---------- measurements: overall size, every room, and a tape measure ---------- */
+let tape=null;const tapeBtn=button("📏",()=>{tape=tape?null:{pts:[]};tapeBtn.setAttribute("aria-pressed",!!tape);if(tape){if(mode!=="plan")setMode("plan");sel=null;refresh();say("Tape measure: tap two points.")}draw()},"htape");tapeBtn.setAttribute("aria-label","Tape measure");actBtn.after(tapeBtn);
+const downWas=cv.onpointerdown,upWas=cv.onpointerup;let tapeAt=null;
+cv.onpointerdown=e=>{if(tape&&mode==="plan"){tapeAt=at(e)}downWas(e)};
+cv.onpointerup=e=>{if(tape&&mode==="plan"&&tapeAt){const p=at(e);if(Math.hypot(p[0]-tapeAt[0],p[1]-tapeAt[1])<6){const g=onPlane(p,level*LH);touches.delete(e.pointerId);drag=null;tapeAt=null;if(g){let x=g.x,z=g.z;if(snapOn)for(const r of onLevel().filter(r=>r.k==="r")){for(const v of[r.x,r.x+r.w])if(Math.abs(v-x)<.25)x=v;for(const v of[r.y,r.y+r.h])if(Math.abs(v-z)<.25)z=v}if(tape.pts.length>1)tape.pts=[];tape.pts.push([x,z]);draw()}return}}upWas(e)};
+const labelsWas=labels;
+labels=function(w,h){labelsWas(w,h);if(mode!=="plan")return;const L=$("labels"),v=new T.Vector3(),put=(text,x,z)=>{v.set(x,level*LH+.1,z).project(camera);if(Math.abs(v.x)>1.05||Math.abs(v.y)>1.05)return;const d=el("div",{className:"lb dim",textContent:text});d.style.left=(v.x+1)/2*w+"px";d.style.top=(1-v.y)/2*h+"px";L.append(d)};
+const rooms=onLevel().filter(r=>r.k==="r");if(rooms.length){const x0=Math.min(...rooms.map(r=>r.x)),x1=Math.max(...rooms.map(r=>r.x+r.w)),y0=Math.min(...rooms.map(r=>r.y)),y1=Math.max(...rooms.map(r=>r.y+r.h)),off=cam.span/h*46;put("Total width "+fmt(x1-x0),(x0+x1)/2,y0-off);put("Total depth "+fmt(y1-y0),x0-off*1.6,(y0+y1)/2)}
+if(tape){for(const[x,z]of tape.pts)put("✚",x,z);if(tape.pts.length===2){const[a,b]=tape.pts;put("📏 "+fmt(Math.hypot(b[0]-a[0],b[1]-a[1])),(a[0]+b[0])/2,(a[1]+b[1])/2)}}};
+
+/* ---------- check and clean up ---------- */
+const hits=(a,b,m=.02)=>a.x<b.x+b.w-m&&b.x<a.x+a.w-m&&a.y<b.y+b.h-m&&b.y<a.y+a.h-m;
+function problems(){const out=[],lv=[...new Set(cur.objs.map(lvOf))];for(const n of lv){const rooms=onLevel(n).filter(o=>o.k==="r"),items=onLevel(n).filter(o=>o.k==="i");
+rooms.forEach((a,i)=>rooms.slice(i+1).forEach(b=>{const gx=Math.max(b.x-a.x-a.w,a.x-b.x-b.w),gy=Math.max(b.y-a.y-a.h,a.y-b.y-b.h);
+if(gx>.005&&gx<.35&&gy<-.3)out.push([`Gap of ${fmt(gx)} between ${a.t} and ${b.t}`,()=>{const s=b.x>a.x?-gx:gx;for(const it of items)if(inside(it,b))it.x+=s;b.x+=s}]);
+else if(gy>.005&&gy<.35&&gx<-.3)out.push([`Gap of ${fmt(gy)} between ${a.t} and ${b.t}`,()=>{const s=b.y>a.y?-gy:gy;for(const it of items)if(inside(it,b))it.y+=s;b.y+=s}]);
+else if(gx<-.05&&gy<-.05&&a.t!=="Patio"&&b.t!=="Patio")out.push([`${a.t} and ${b.t} overlap`,()=>{const ox=Math.min(a.x+a.w-b.x,b.x+b.w-a.x),oy=Math.min(a.y+a.h-b.y,b.y+b.h-a.y),dx=ox<=oy?(b.x+b.w/2>a.x+a.w/2?ox:-ox):0,dy=dx?0:(b.y+b.h/2>a.y+a.h/2?oy:-oy);for(const it of items)if(inside(it,b)&&!inside(it,a)){it.x+=dx;it.y+=dy}b.x+=dx;b.y+=dy}])}));
+for(const o of items){if(isOpen(o)){const onWall=rooms.some(r=>o.w>=o.h?(Math.min(Math.abs(o.y+o.h/2-r.y),Math.abs(o.y+o.h/2-r.y-r.h))<.16&&o.x>=r.x-.05&&o.x+o.w<=r.x+r.w+.05):(Math.min(Math.abs(o.x+o.w/2-r.x),Math.abs(o.x+o.w/2-r.x-r.w))<.16&&o.y>=r.y-.05&&o.y+o.h<=r.y+r.h+.05));if(!onWall&&rooms.length)out.push([`${o.t} is not on a wall`,()=>toWall(o,8)]);continue}
+const r=rooms.find(r=>inside(o,r));if(r&&lift(o)<1){const t=wallT(r)/2,x=o.w<=r.w-2*t?clamp(o.x,r.x+t,r.x+r.w-t-o.w):o.x,y=o.h<=r.h-2*t?clamp(o.y,r.y+t,r.y+r.h-t-o.h):o.y;if(Math.abs(x-o.x)>.02||Math.abs(y-o.y)>.02)out.push([`${o.t} goes into a wall`,()=>{o.x=x;o.y=y}])}}
+const solid=items.filter(o=>!isOpen(o)&&lift(o)<.5&&tall(o)>.3&&!/curtain|rg|rug|fnc|gar|shw/.test(CAT[o.t].kit));solid.forEach((a,i)=>solid.slice(i+1).forEach(b=>{if(hits(a,b,.08)&&!/chr|chair/.test(CAT[a.t].kit+CAT[b.t].kit))out.push([`${a.t} and ${b.t} are inside each other`,()=>{const[cx,cz]=[b.x,b.y];for(let s=.1;s<5;s+=.1)for(const[dx,dy]of[[s,0],[-s,0],[0,s],[0,-s]]){b.x=cx+dx;b.y=cz+dy;if(!solid.some(q=>q!==b&&hits(q,b,.01)))return}b.x=cx;b.y=cz}])}))}return out}
+const checkBox=el("div",{});
+function showCheck(){checkBox.textContent="";const list=problems();if(!list.length){checkBox.append(el("p",{className:"mute",textContent:"Clean: no gaps, overlaps or loose doors and windows found."}));return}
+const run=fns=>{remember();fns.forEach(f=>f());changed();showCheck()};checkBox.append(button(`Fix all ${list.length}`,()=>{for(let i=0;i<3;i++){const p=problems();if(!p.length)break;run(p.map(q=>q[1]))}}));
+for(const[text,fix]of list.slice(0,25))checkBox.append(el("div",{className:"row"},el("span",{textContent:text}),button("Fix",()=>run([fix]))))}
+
+/* ---------- menu: land, weather, time, birds, new empty land ---------- */
+const pick=(label,list,get,set)=>{const s=el("select",{},...list.map(([v,n])=>new Option(n,v)));s.onchange=()=>set(s.value);s.sync=()=>s.value=get();s.sync();return[el("h2",{textContent:label}),s]};
+const siteSel=pick("Where you are building",[["field","Countryside with hills"],["beach","Beach and ocean"],["flat","Flat open land"]],()=>cur.site||"field",v=>{cur.site=v;if(v==="beach"){cur.ground=TEX.sand?"sand":cur.ground;cur.groundc=TEX.sand?"#ffffff":"#e8d5a6"}landKey="";if(mode==="plan")setMode("orbit");changed()});
+const weatherSel=pick("Weather",[["clear","Clear"],["cloudy","Cloudy"],["rain","Rain"],["storm","Thunderstorm"],["hot","Heat wave"]],()=>cur.weather||"clear",v=>{cur.weather=v;painted="";if(mode==="plan")setMode("orbit");changed();life()});
+const dayBtn=button("Let the day pass",()=>{daypass=!daypass;dayBtn.textContent=daypass?"Stop the clock":"Let the day pass";if(daypass&&mode==="plan")setMode("orbit");life()});
+const birdBtn=button(store.get("birds",true)?"Birds: on":"Birds: off",()=>{const v=!store.get("birds",true);store.set("birds",v);birdBtn.textContent=v?"Birds: on":"Birds: off";life()});
+menu.append(...siteSel,...weatherSel,el("div",{className:"row"},dayBtn,birdBtn),el("h2",{textContent:"Check and clean up"}),button("Check my design",showCheck),checkBox,el("h2",{textContent:"Start fresh"}),button("New empty land",()=>{$("new")?.click()}));
+$("hmenu").addEventListener("click",()=>{siteSel[1].sync();weatherSel[1].sync();checkBox.textContent=""});
+window.STUDIO={problems,doAct,addShape,life,cats};
+}
 </script>
 <script>if("serviceWorker"in navigator&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()))navigator.serviceWorker.register("sw.js");</script>
 </body></html>
