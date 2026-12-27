@@ -161,8 +161,8 @@ const texC={},matC={};
 function tex(k){if(texC[k])return texC[k];const c=el("canvas",{width:512,height:512});seed=7;TEX[k][1](c.getContext("2d"));const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.encoding=T.sRGBEncoding;t.anisotropy=8;return texC[k]=t}
 const lin=c=>new T.Color(c).convertSRGBToLinear();
 function M(c,o={}){const key=c+(o.map||"")+(o.r??"")+(o.m??"")+(o.op??"")+(o.e||"");if(matC[key])return matC[key];const m=new T.MeshStandardMaterial({color:lin(c),roughness:o.r??.7,metalness:o.m??0});if(o.map)m.map=tex(o.map);if(o.op!==undefined){m.transparent=true;m.opacity=o.op;m.depthWrite=false}if(o.e){m.emissive=lin(o.e);m.emissiveIntensity=.9}
-if(o.map&&o.map!=="plaster"){m.bumpMap=m.map;m.bumpScale=.012}
-if(envMap&&((o.r??.7)<.35||(o.m??0)>.3)){m.envMap=envMap;m.envMapIntensity=.55}return matC[key]=m}
+if(o.map){m.bumpMap=m.map;m.bumpScale=o.map==="plaster"?.004:.022}
+if(envMap&&((o.r??.7)<.35||(o.m??0)>.3)){m.envMap=envMap;m.envMapIntensity=.8}else m.envMapIntensity=.32;return matC[key]=m}
 const FAB=c=>M(c,{r:.95}),WOODm=c=>M(c,{map:"plaster",r:.55}),METAL=c=>M(c,{r:.28,m:.85}),GLOSS=c=>M(c,{r:.15}),GLASS=()=>M("#a9cfe0",{r:.04,m:.5,op:.3});
 /* ---------- geometry helpers ---------- */
 function worldUV(geo,ox,oy,oz,size){const p=geo.attributes.position,n=geo.attributes.normal,uv=geo.attributes.uv;for(let i=0;i<p.count;i++){const x=p.getX(i)+ox,y=p.getY(i)+oy,z=p.getZ(i)+oz,ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i));uv.setXY(i,(ax>.5?z:x)/size,(ay>.5?z:y)/size)}}
@@ -589,12 +589,12 @@ function open(d){flush();cur=known(d);level=0;sel=null;hist=[];redo=[];$("name")
 /* ---------- scene ---------- */
 const stage=$("stage");let renderer;
 try{renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})}catch(e){stage.textContent="This phone or browser cannot run 3D graphics. Try an updated Chrome.";throw e}
-renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
+renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 stage.prepend(renderer.domElement);const cv=renderer.domElement;
 const scene=new T.Scene(),persp=new T.PerspectiveCamera(45,1,.05,2000),ortho=new T.OrthographicCamera(-1,1,1,-1,.1,400);
 const hemi=new T.HemisphereLight(lin("#f1f1ee"),lin("#83735f"),.8),sunL=new T.DirectionalLight(0xffffff,2);sunL.castShadow=true;
 var sharp=false;try{sharp=localStorage.getItem("homeStudio.sharp")==="1"}catch(e){}
-const big2=sharp?2048:1024;sunL.shadow.mapSize.set(big2,big2);Object.assign(sunL.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:90});sunL.shadow.bias=-.0003;sunL.shadow.normalBias=.02;scene.add(hemi,sunL,sunL.target);
+const big2=2048;sunL.shadow.mapSize.set(big2,big2);Object.assign(sunL.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:90});sunL.shadow.bias=-.0003;sunL.shadow.normalBias=.02;scene.add(hemi,sunL,sunL.target);
 const ground=new T.Mesh(new T.PlaneGeometry(1200,1200),new T.MeshStandardMaterial({map:tex("grass").clone(),roughness:1}));ground.map=ground.material.map;ground.map.needsUpdate=true;ground.map.repeat.set(400,400);ground.rotation.x=-Math.PI/2;ground.position.set(W/2,-.01,H/2);ground.receiveShadow=true;scene.add(ground);
 let groundKind="grass";
 function dressGround(){const k=cur.ground||"grass";if(k!==groundKind){groundKind=k;const t=tex(k).clone();t.needsUpdate=true;t.repeat.set(1200/TEX[k][0],1200/TEX[k][0]);grass.map=t;grass.needsUpdate=true}grass.color.copy(lin(cur.groundc||"#ffffff"))}
@@ -650,6 +650,14 @@ return[{x:r.x,y:r.y,w:r.w,h:z0-r.y},{x:r.x,y:z1,w:r.w,h:r.y+r.h-z1},{x:r.x,y:z0,
 const covered=r=>cur.objs.some(a=>a.k==="r"&&lvOf(a)===lvOf(r)+1&&r.x<a.x+a.w-.1&&a.x<r.x+r.w-.1&&r.y<a.y+a.h-.1&&a.y<r.y+r.h-.1);
 const stairsOn=n=>cur.objs.filter(o=>o.k==="i"&&CAT[o.t].kit==="stairs"&&lvOf(o)===n);
 let doors=[];
+const aoTex=draw_=>{const c=el("canvas",{width:64,height:64});draw_(c.getContext("2d"));return new T.CanvasTexture(c)};
+const blobT=aoTex(g=>{g.shadowColor="#000";g.shadowBlur=13;g.shadowOffsetX=64;g.fillStyle="#000";g.fillRect(-52,12,40,40)}),edgeT=aoTex(g=>{const q=g.createLinearGradient(0,0,0,64);q.addColorStop(0,"rgba(0,0,0,1)");q.addColorStop(.4,"rgba(0,0,0,.35)");q.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=q;g.fillRect(0,0,64,64)});
+const aoMat=(map,opacity)=>new T.MeshBasicMaterial({map,transparent:true,opacity,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2});
+const blobM=aoMat(blobT,.5),edgeM=aoMat(edgeT,.34);
+function ao(mat,w,d,x,y,z,turn_){const m=new T.Mesh(new T.PlaneGeometry(w,d),mat);m.rotation.set(-Math.PI/2,0,turn_);m.position.set(x,y,z);m.raycast=()=>{};m.userData={};house.add(m)}
+function groundShade(rooms,items){for(const r of rooms){if(!wallH(r))continue;const y=baseY(r)+.056,t=wallT(r)/2,D=.45,cx=r.x+r.w/2,cz=r.y+r.h/2,open=r.open||{};
+if(!open[0])ao(edgeM,r.w-2*t,D,cx,y,r.y+t+D/2,0);if(!open[1])ao(edgeM,r.w-2*t,D,cx,y+.001,r.y+r.h-t-D/2,Math.PI);if(!open[2])ao(edgeM,r.h-2*t,D,r.x+t+D/2,y+.002,cz,Math.PI/2);if(!open[3])ao(edgeM,r.h-2*t,D,r.x+r.w-t-D/2,y+.003,cz,-Math.PI/2)}
+for(const o of items){if(isOpen(o)||lift(o)>.15||tall(o)<.25)continue;const k=CAT[o.t].kit;if(["rug","slab","tree","trx","plant","fnc","pl","yard","gar","lamp","curtain","stairs"].includes(k))continue;ao(blobM,o.w*1.4,o.h*1.4,o.x+o.w/2,baseY(o)+.06,o.y+o.h/2,-angle(o))}}
 function rebuild(){dispose(house);lights.clear();doors=[];
 const shown=o=>mode==="plan"?lvOf(o)===level:mode==="orbit"?lvOf(o)<=level:true;
 const all_=cur.objs.filter(shown),rooms=all_.filter(o=>o.k==="r"),items=all_.filter(o=>o.k==="i"),opens=items.filter(isOpen);
@@ -658,6 +666,7 @@ for(const b of bits){const th=n?y+.12:y,cy=baseY(r)+y-th/2,geo=new T.BoxGeometry
 for(const o of opens)o.d=.2;for(const r of rooms){wallsFor(r,opens);railFor(r)}
 for(const o of items){const g=itemGroup(o,mode==="plan");g.position.y+=baseY(o);g.traverse(m=>{m.userData.o=o;if(m.userData.move){m.userData.way=o.way||1;doors.push({o,m})}});house.add(g)}
 for(const d of doors){d.base=d.m.userData.base||(d.m.userData.base={p:d.m.position.clone()});pose(d.m,mode==="plan"?0:d.o.open?1:0)}
+if(mode!=="plan")groundShade(rooms,items);
 if(mode==="orbit")rooms.filter(r=>!covered(r)).forEach(roofFor);
 if(mode==="in")for(const r of rooms.filter(r=>wallH(r)&&!covered(r))){const style=r.cs||"flat";if(style==="open")continue;const night_=hour>=18||hour<7,cc=r.cc||"#e4e1da",y=baseY(r)+wallH(r),cx=r.x+r.w/2,cz=r.y+r.h/2;
 const m=new T.Mesh(new T.PlaneGeometry(r.w,r.h),new T.MeshBasicMaterial({color:lin(night_?shade(cc,.55):cc),toneMapped:false,map:r.ct?tex(r.ct):style==="wood"?tex("oak"):null}));if(style==="wood"||r.ct)m.geometry.attributes.uv.array.forEach((v,i,a)=>a[i]=v*(i%2?r.h:r.w)/(1.6*scaleOf(r,"ceil")));m.rotation.x=Math.PI/2;m.position.set(cx,y,cz);m.userData.o=r;house.add(m);
@@ -676,10 +685,10 @@ for(const o of lamps.slice(0,10)){const l=new T.PointLight(lin(o.lc||"#ffd9a0"),
 const dusk=hour>=18||hour<7;if(dusk&&mode!=="plan"&&!lamps.length)rooms.filter(wallH).slice(0,8).forEach(r=>{const l=new T.PointLight(lin("#ffcf8a"),1.1,Math.max(r.w,r.h)*1.7,2);l.position.set(r.x+r.w/2,baseY(r)+2.3,r.y+r.h/2);lights.add(l)});
 light();mark();renderer.shadowMap.needsUpdate=true}
 function light(){const planM=mode==="plan";const t=planM?13:hour,day=clamp(Math.sin((t-6)/13*Math.PI),0,1),warm=1-clamp(day*1.6,0,1),a=(t-6)/13*Math.PI;
-sunL.intensity=day*(planM?1.5:2.3);sunL.color.copy(lin("#fff6e8")).lerp(lin("#ff9b52"),warm);const b=bounds(),cx=(b.x0+b.x1)/2,cz=(b.y0+b.y1)/2;
-const reach=clamp(Math.max(b.x1-b.x0,b.y1-b.y0)*.8,14,70);Object.assign(sunL.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach});sunL.shadow.camera.updateProjectionMatrix();sunL.target.position.set(cx,0,cz);sunL.position.set(cx+Math.cos(a)*24,4+day*28,cz-12);hemi.intensity=.18+day*(planM?.9:.65);
+sunL.intensity=day*(planM?1.5:3.1);sunL.color.copy(lin("#fff0d8")).lerp(lin("#ff9b52"),warm);const b=bounds(),cx=(b.x0+b.x1)/2,cz=(b.y0+b.y1)/2;
+const reach=clamp(Math.hypot(b.x1-b.x0,b.y1-b.y0)/2+2.5,8,70);Object.assign(sunL.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach});sunL.shadow.camera.updateProjectionMatrix();sunL.target.position.set(cx,0,cz);sunL.position.set(cx+Math.cos(a)*24,5+day*22,cz-14);hemi.intensity=planM?.18+day*.9:.12+day*.34;scene.environment=planM?null:envMap;
 scene.background=planM?lin("#23272e"):lin("#1a2340").lerp(lin("#b9cbdc"),day);scene.fog=planM?null:new T.Fog(scene.background,90,420);sky.visible=!planM;sky.material.color.setScalar(.12+.88*day);dressGround();ground.material=planM?paper:grass;gridObj.visible=mode==="plan"||(mode==="orbit"&&!!drag?.moved);
-renderer.toneMappingExposure=planM?1.05:1.3;$("clock").textContent=Math.floor(hour)+":"+(hour%1?"30":"00")}
+renderer.toneMappingExposure=planM?1.05:1.08;$("clock").textContent=Math.floor(hour)+":"+(hour%1?"30":"00")}
 const angle=o=>o.k==="i"&&!isOpen(o)?(o.r||0)*Math.PI/180:0;
 /* offset from the object's centre, in its own turned frame, to world x,z and back */
 const toWorld=(o,u,v)=>{const a=angle(o),c=Math.cos(a),n=Math.sin(a);return[o.x+o.w/2+u*c-v*n,o.y+o.h/2+u*n+v*c]};
@@ -1127,7 +1136,7 @@ function needsLife(){return mode!=="plan"&&(daypass||store.get("birds",false)||/
 function life(){if(running)return;running=true;const step=now=>{if(!needsLife()||document.hidden){running=false;window.ALIVE=false;rain.visible=birds.visible=false;draw();return}requestAnimationFrame(step);if(now-prev<33)return;const dt=Math.min(.1,(now-prev)/1000);prev=now;tick+=dt;window.ALIVE=true;
 const b=bounds(),cx=(b.x0+b.x1)/2,cz=(b.y0+b.y1)/2;
 birds.visible=store.get("birds",false)&&hour>5.5&&hour<18.5&&!/rain|storm/.test(cur.weather||"");birds.children.forEach((bd,i)=>{const far=i<4?1:2.6,r=(9+i*1.7)*far,a=tick*(.22-i*.012)+i*1.9;bd.position.set(cx+Math.cos(a)*r,(6+(i%4)*1.3)*(far>1?1.8:1)+Math.sin(tick+i)*.5,cz+Math.sin(a)*r);bd.rotation.y=-a;for(const w of bd.children)w.rotation.z=w.userData.s*Math.sin(tick*9+i)*.5});
-rain.visible=/rain|storm/.test(cur.weather||"");if(rain.visible){const sp=cur.weather==="storm"?17:11;for(let i=0;i<RAIN;i++){let y=rainPos[i*6+1]-sp*dt;if(y<0)y+=18;rainPos[i*6+1]=y;rainPos[i*6+4]=y-.45}rainGeo.attributes.position.needsUpdate=true;rain.position.set(camera.position.x,0,camera.position.z);if(cur.weather==="storm"&&Math.random()<.006)renderer.toneMappingExposure=3;else if(renderer.toneMappingExposure>2)renderer.toneMappingExposure=1.3}
+rain.visible=/rain|storm/.test(cur.weather||"");if(rain.visible){const sp=cur.weather==="storm"?17:11;for(let i=0;i<RAIN;i++){let y=rainPos[i*6+1]-sp*dt;if(y<0)y+=18;rainPos[i*6+1]=y;rainPos[i*6+4]=y-.45}rainGeo.attributes.position.needsUpdate=true;rain.position.set(camera.position.x,0,camera.position.z);if(cur.weather==="storm"&&Math.random()<.006)renderer.toneMappingExposure=3;else if(renderer.toneMappingExposure>2)renderer.toneMappingExposure=1.08}
 movers.forEach((m,i)=>{const t=tick*.5+i*2.1,hop=/rabbit|bird|chicken|duck/.test(m.userData.animal);m.position.set(Math.sin(t*.7)*.5,hop?Math.max(0,Math.sin(t*9))*.07:0,Math.cos(t*.5)*.5);m.rotation.y=Math.sin(t*.4)*1.2});
 house.traverse(m=>{const u=m.userData;if(u.steam!==undefined){m.position.y+=dt*.35;if(m.position.y>u.steam+.8)m.position.y=u.steam}if(u.drop!==undefined){m.position.y-=dt*2.4;if(m.position.y<.1)m.position.y=u.drop}if(u.spin)m.rotation.z+=dt*6;if(u.water)m.position.y+=Math.sin(tick*2.2)*.0006});
 if(sea&&sea.material.bumpMap){sea.material.bumpMap.offset.y-=dt*.04;sea.material.bumpMap.offset.x+=dt*.012}
